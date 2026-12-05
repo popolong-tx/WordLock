@@ -225,6 +225,7 @@
       <div class="row" style="margin:10px 0"><span class="grow big">学习词库范围</span><select id="scopeSel" style="font-size:17px;padding:10px 14px"><option value="all">全部词库</option><option value="mine">只看我的笔记</option><option value="ket">只看 KET A2</option><option value="pet">只看 PET B1</option><option value="junior">只看初中</option><option value="senior">只看高中</option><option value="fce">只看 FCE B2</option></select></div>
       <div class="row" style="margin:10px 0"><span class="grow big">修改解锁密码</span><input type="password" id="oldPwd" placeholder="当前密码" style="width:150px"><input type="password" id="newPwd" placeholder="新密码" style="width:150px"><button id="setPwdBtn">验证并保存</button></div>
       <div class="row" style="margin:10px 0"><span class="grow big">家长密码</span><span class="kbd">••••••</span><span class="sub">（初始 000000，修改需先验证当前密码）</span></div>
+      <div class="row" style="margin:10px 0"><span class="grow big">HarmonyOS 权限引导</span><button id="harmonyGuideBtn">重新查看设置步骤</button><span class="sub">（仅华为/鸿蒙设备需要）</span></div>
       <div class="row" style="margin:18px 0"><button class="danger" id="resetBtn">重置所有学习进度</button></div>
       <div id="setMsg" class="msg" style="font-size:15px"></div>
     </div>
@@ -555,6 +556,14 @@ document.getElementById('setPwdBtn').onclick=function(){
   if(!v){ m.className='msg err'; m.textContent='新密码不能为空'; return; }
   if(v===old){ m.className='msg err'; m.textContent='新密码不能与当前密码相同'; return; }
   S.pwd=v; save(); m.className='msg ok'; m.textContent='密码已修改成功'; document.getElementById('oldPwd').value=''; document.getElementById('newPwd').value='';
+};
+document.getElementById('harmonyGuideBtn').onclick=function(){
+  if(window.WordLockBridge && typeof window.WordLockBridge.harmonyGuidance==='function'){
+    window.WordLockBridge.harmonyGuidance();
+  }else{
+    var m=document.getElementById('setMsg'); m.className='msg err';
+    m.textContent='此功能仅在 Android/HarmonyOS APK 中可用';
+  }
 };
 document.getElementById('dailyGoal').onchange=function(){
   var v=Math.max(1,Math.min(200,parseInt(this.value)||10)); S.dailyGoal=v; save();

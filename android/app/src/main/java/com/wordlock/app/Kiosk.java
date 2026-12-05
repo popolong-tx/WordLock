@@ -22,7 +22,9 @@ public final class Kiosk {
     private static final String ALLOW_UNTIL = "allow_until";
     private static final String ALLOW_MODE = "allow_mode";
     private static final String MODE_TEMP = "temp";
+    private static final String MODE_GUIDE = "guide";
     private static final long TEMP_MS = 12L * 60L * 60L * 1000L;
+    private static final long GUIDE_MS = 3L * 60L * 1000L;
     private static final long COOLDOWN_MS = 2500L;
 
     private static long lastPull = 0L;
@@ -64,6 +66,41 @@ public final class Kiosk {
                 .putString(ALLOW_MODE, MODE_TEMP)
                 .apply();
         Log.d("WordLock", "allowTemporarily " + TEMP_MS + "ms");
+    }
+
+    /**
+     * 前往系统设置页开启 HarmonyOS 权限期间的临时放行。
+     * 不这样做的话，守护会把刚打开的设置页立刻拉回，用户根本无法操作。
+     * 用户一返回本应用（onResume）即清除，恢复守护。
+     */
+    public static void allowForGuide(Context c) {
+        prefs(c).edit()
+                .putLong(ALLOW_UNTIL, System.currentTimeMillis() + GUIDE_MS)
+                .putString(ALLOW_MODE, MODE_GUIDE)
+                .apply();
+        Log.d("WordLock", "allowForGuide " + GUIDE_MS + "ms");
+    }
+
+    /** 当前放行是否来自"设置引导" */
+    public static boolean isGuideMode(Context c) {
+        try {
+            return MODE_GUIDE.equals(prefs(c).getString(ALLOW_MODE, "")) && isAllowed(c);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 返回应用、或离开设置页后清除"设置引导"放行；合法解锁（day/temp）不受影响 */
+    public static void clearGuideOnResume(Context c) { clearGuideAllowance(c); }
+
+    public static void clearGuideAllowance(Context c) {
+        try {
+            String mode = prefs(c).getString(ALLOW_MODE, "");
+            if (MODE_GUIDE.equals(mode)) {
+                prefs(c).edit().putLong(ALLOW_UNTIL, 0L).remove(ALLOW_MODE).apply();
+                Log.d("WordLock", "clear guide allowance");
+            }
+        } catch (Exception ignored) {}
     }
 
     /** 息屏时只清除临时解锁；当日任务完成的放行保持 */

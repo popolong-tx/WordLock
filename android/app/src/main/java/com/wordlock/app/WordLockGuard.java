@@ -23,6 +23,12 @@ import java.util.List;
  */
 public class WordLockGuard extends AccessibilityService {
     private static final long WATCH_MS = 2500L;
+    // HarmonyOS 4.x 的后台启动限制更严，看门狗间隔缩短以提高拉回成功率
+    private static final long WATCH_MS_HARMONY = 1500L;
+
+    private long watchInterval() {
+        return HarmonyOSHelper.isHarmonyOS() ? WATCH_MS_HARMONY : WATCH_MS;
+    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean screenOff = false;
@@ -57,8 +63,18 @@ public class WordLockGuard extends AccessibilityService {
         @Override
         public void run() {
             try {
-                if (!screenOff && !Kiosk.isAllowed(WordLockGuard.this)) {
-                    String top = topPackage();
+                boolean allowed = Kiosk.isAllowed(WordLockGuard.this);
+                String top = topPackage();
+                // 设置引导放行期间，用户若已离开设置页/本应用（例如回到桌面），
+                // 立即收回放行并拉回，避免 kiosk 长时间失效
+                if (allowed && Kiosk.isGuideMode(WordLockGuard.this)
+                        && top != null && !isSettings(top)
+                        && !isAuxiliary(top) && !top.equals(getPackageName())) {
+                    Kiosk.clearGuideAllowance(WordLockGuard.this);
+                    allowed = false;
+                    Log.d("WordLock", "guide left settings, restore guard top=" + top);
+                }
+                if (!screenOff && !allowed) {
                     boolean wrong;
                     if (top == null) {
                         // 没有 UsageStats 权限时，退化为 Activity 前台标志
@@ -72,9 +88,16 @@ public class WordLockGuard extends AccessibilityService {
                     }
                 }
             } catch (Exception ignored) {}
-            handler.postDelayed(this, WATCH_MS);
+            handler.postDelayed(this, watchInterval());
         }
     };
+
+    /** 系统设置页（引导期间允许停留） */
+    private static boolean isSettings(String pkg) {
+        if (pkg == null) return false;
+        String p = pkg.toLowerCase();
+        return p.contains("settings") || p.contains("com.android.settings");
+    }
 
     /** 输入法 / 系统 UI 等辅助窗口不算"切走"；桌面(launcher)必须算切走 */
     private static boolean isAuxiliary(String pkg) {

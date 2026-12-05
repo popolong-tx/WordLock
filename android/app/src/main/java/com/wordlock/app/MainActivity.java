@@ -88,6 +88,12 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** 网页设置页调用：重新打开 HarmonyOS 权限引导 */
+        @JavascriptInterface
+        public void harmonyGuidance() {
+            HarmonyOSHelper.showGuidanceFromWeb(MainActivity.this);
+        }
     }
 
     @Override
@@ -126,6 +132,10 @@ public class MainActivity extends Activity {
         web.postDelayed(new Runnable() {
             @Override public void run() { enterKiosk(); }
         }, 600);
+        // HarmonyOS 4.x 需手动开启无障碍、自启动、后台活动，首次启动引导一次
+        web.postDelayed(new Runnable() {
+            @Override public void run() { HarmonyOSHelper.showGuidanceIfNeeded(MainActivity.this); }
+        }, 1500);
     }
 
     private boolean isOwner() {
@@ -157,6 +167,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        // 从系统设置页返回后，清除"设置引导"临时放行，恢复守护；合法解锁不受影响
+        Kiosk.clearGuideOnResume(this);
         // 注意：这里不能重置合法解锁状态。已解锁进入桌面后，Activity 再次
         // resume 不应让守护服务误判为"未解锁"而重新拉起应用。
         // 息屏期间若 Activity 被销毁或暂停，回到前台时也要重新加载锁屏页

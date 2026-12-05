@@ -98,6 +98,24 @@ cd android
 
 原生层需要无障碍服务与使用情况访问权限来实现防切走与状态恢复，所有学习数据只存在设备本地。
 
+## HarmonyOS 适配（harmonyos 分支）
+
+支持 HarmonyOS 4.x（含 4.3.0.260）通过系统自带的 Android 兼容层运行本 APK。首次启动会弹出权限引导，需手动完成以下设置，否则守护无法阻止切走：
+
+1. 设置 → 辅助功能 → 无障碍 → 已安装服务 → 单词锁 → 开启服务。
+2. 手机管家 → 应用启动管理 → 单词锁 → 关闭「自动管理」，打开「允许自启动 / 关联启动 / 后台活动」。
+3. 设置 → 应用 → 应用管理 → 单词锁 → 电池 → 关闭电池优化。
+4. 最近任务中把单词锁卡片加锁，防止清后台时被杀掉。
+5. 若安装被拦截，关闭「纯净模式」并允许安装未知来源应用。
+
+适配实现包括：系统识别与首次引导；跳转系统设置前临时放行守护 3 分钟、返回应用或离开设置页立即恢复，避免设置页被拉回导致用户无法操作；HarmonyOS 下看门狗间隔由 2.5 秒缩短到 1.5 秒；增加 `MY_PACKAGE_REPLACED` 广播以覆盖应用更新后的自启。
+
+> HarmonyOS NEXT（5.x）已移除 AOSP，不支持 APK，需另做原生 HAP 版本。本分支不对 NEXT 生效。
+
+![HarmonyOS 权限引导](docs/screenshots/07-harmony-guidance.png)
+
+调试时可在 Android 模拟器上执行 `adb shell setprop debug.wordlock.force_harmony 1` 模拟鸿蒙环境，验证引导流程；设置 `debug.wordlock.harmony_version` 可自定义显示的版本串。适配验证结果见 `tools/harmony_adaptation_report.md`。
+
 ## 测试
 
 - 逻辑模拟 34 项、浏览器交互 43 项，全部通过。

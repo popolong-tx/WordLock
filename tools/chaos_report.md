@@ -1,16 +1,16 @@
 # 单词锁混沌测试报告
 
-- 时间：2026-12-02 18:40:20 ~ 2026-12-02 18:48:31
+- 时间：2026-12-05 22:05:19 ~ 2026-12-05 22:13:18
 - 环境：Android TV 模拟器 emulator-5554 / API 36 / 1920x1080
 - APK：wordlock/android/app/build/outputs/apk/release/app-release.apk
 - 方式：随机暴力点击、快速切走风暴、错误密码、息屏连击、服务禁用/进程被杀、答题中断
 
 | 编号 | 场景 | 结果 | 关键证据 |
 |---|---|---|---|
-| C01 | 未解锁 HOME 切走被拉回 | PASS | 立即=com.google.android.tvlauncher 最终=com.wordlock.app; 日志: 12-02 18:40:21.556  4393  4393 D WordLock: pull force=false |
+| C01 | 未解锁 HOME 切走被拉回 | PASS | 立即=com.google.android.tvlauncher 最终=com.wordlock.app; 日志: 12-05 22:05:22.686 22386 22386 D WordLock: pull force=false / 12-05 22:05:22.879 22386 22386 D WordLock: pull force=false / 12-05 22:05:22.879 22386 22386 D WordLock: pull skipped: c |
 | C02 | 未解锁 应用管理器/设置切走被拉回 | PASS | 立即=com.android.tv.settings 最终=com.wordlock.app |
 | C03 | 快速切走风暴后仍回前台且无 ANR/崩溃 | PASS | 最终=com.wordlock.app; 新增ANR=[]; 崩溃=[] |
-| C04 | monkey 250 次暴力点击后应用存活且锁定 | PASS | 最终=com.wordlock.app; 进程=u0_a88        4393   474   33276460 217856 0                   0 S com.wordlock.app; ANR=[] |
+| C04 | monkey 250 次暴力点击后应用存活且锁定 | PASS | 最终=com.wordlock.app; 进程=u0_a95       22386   464   33688324 220000 0                   0 S com.wordlock.app; ANR=[] |
 | C05 | 连续错误密码不放行 | PASS | 放行日志=[]; 桌面按钮=False; 焦点=com.wordlock.app |
 | C06 | 密码解锁后反复切走不被拉回 | PASS | 解锁日志=True; 最终=com.android.tv.settings; 放行日志=1 |
 | C07 | 临时解锁息屏连击后重新上锁 | PASS | 焦点=com.wordlock.app; 清除临时=True; 密码框=True; 桌面按钮=False; ANR=[] |
