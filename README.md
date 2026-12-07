@@ -119,3 +119,9 @@ KET/PET 与初高中词库来自开源词表，**仅限个人家庭学习使用�
 2. 追加到 `data/mywords.json`。
 3. 依次运行 `python tools/make_full_bank.py`、`python tools/build.py` 重新合并并内嵌词库。
 4. 也可在应用「词库/设置 → 导入新词」粘贴 JSON 即时生效。
+
+## 许可
+
+本项目代码采用 [MIT License](LICENSE)，可自由使用、修改与分发。
+
+词库数据为例外：`data/` 下的 KET/PET 与初高中词条来自第三方开源词表，其使用须遵守各自来源的条款（见上文「词库来源」），仅限个人家庭学习使用，勿商用。截图与文档同样按 MIT 许可提供。
