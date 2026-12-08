@@ -557,6 +557,12 @@ if __name__ == "__main__":
         tests[args[0]]()
     else:
         save_results({})  # 完整运行前清空旧结果
+        # 清除上轮遗留的放行状态（尤其 C09 的当日放行），否则 C01-C03 会被误判
+        sh("am force-stop com.wordlock.app")
+        sh("pm clear com.wordlock.app")
+        sh("settings put secure enabled_accessibility_services com.wordlock.app/com.wordlock.app.WordLockGuard")
+        sh("settings put secure accessibility_enabled 1")
+        time.sleep(2)
         for t in tests.values():
             try:
                 t()
