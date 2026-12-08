@@ -61,24 +61,44 @@
   log('揭示页显示音标', /美/.test($('revealPhonetic').innerHTML));
   log('揭示页显示例句', /例句/.test($('revealExamples').innerHTML) && $('revealExamples').children.length>0, '例句数 '+$('revealExamples').children.length);
 
-  // 6. 自评完全说对
+  // 6. 自评完全说对 -> 进入五维闯关
   var b5=document.querySelector('#stepReveal button[data-grade="5"]');
   click(b5);
-  log('步骤③选择题出现', !$('stepQuiz').classList.contains('hidden'));
+  log('步骤③五维闯关出现', !$('stepQuiz').classList.contains('hidden'));
+  log('五维标签齐全', ['含义','拼写','发音','词组','例句'].every(function(d){ return $('drillHead').textContent.indexOf(d)>=0; }), $('drillHead').textContent);
   log('生成4个选项', $('quizOpts').children.length===4, '实际 '+$('quizOpts').children.length);
-  log('选择题显示音标', /\//.test($('quizQ').innerHTML));
+  log('首关为含义题', /的意思是/.test($('quizQ').innerHTML), $('quizQ').textContent);
   log('记忆曲线已记录', prog('balance').rep===1 && prog('balance').interval===1, JSON.stringify(prog('balance')));
 
-  // 7. 找一个错误选项点击
+  // 7. 答错 -> 换干扰项重练
   var wrongOpt=null;
-  Array.prototype.forEach.call($('quizOpts').children,function(c){ if(c.textContent!==current.meaning && !wrongOpt) wrongOpt=c; });
-  wrongOpt.onclick();
+  Array.prototype.forEach.call($('quizOpts').children,function(c){ if(!c.classList.contains('right') && c.textContent!==drill.q.ans && !wrongOpt) wrongOpt=c; });
+  var wrongText=wrongOpt?wrongOpt.textContent:'';
+  if(wrongOpt) wrongOpt.onclick();
   log('答错有明显提示', /答错了/.test($('quizMsg').textContent), $('quizMsg').textContent);
-  log('答错显示正确答案', $('quizMsg').textContent.indexOf(current.meaning)>=0);
+  log('答错显示正确答案', $('quizMsg').textContent.indexOf(drill.q.ans)>=0);
   log('答后显示例句巩固', $('quizExample').children.length>0, '例句数 '+$('quizExample').children.length);
-  log('今日进度+1', (S.log[today()]||{}).done===1, JSON.stringify(S.log[today()]));
+  log('重练按钮出现', /再练一次/.test($('quizNext').textContent), $('quizNext').textContent);
+  click($('quizNext'));
+  log('重练未计入进度', (S.log[today()]||{}).done===undefined, JSON.stringify(S.log[today()]));
+  var changed=Array.prototype.map.call($('quizOpts').children,function(c){return c.textContent;}).indexOf(wrongText)<0;
+  log('重练换了干扰项', changed, $('quizOpts').textContent);
 
-  // 8. 下一词
+  // 8. 逐关答对，走完五维
+  var guard=0;
+  while(step==='drill' && guard++<12){
+    var right=null;
+    Array.prototype.forEach.call($('quizOpts').children,function(c){ if(c.textContent===drill.q.ans) right=c; });
+    if(right) right.onclick();
+    var before=drill.idx;
+    click($('quizNext'));
+    if(step==='answered') break;
+    if(drill.idx===before && step==='drill') click($('quizNext'));
+  }
+  log('五维走完后计入进度', (S.log[today()]||{}).done===1, JSON.stringify(S.log[today()]));
+  log('五维全过掌握状态', drill.results.filter(function(r){return r===true;}).length===drill.dims.length, JSON.stringify(drill.results));
+
+  // 8b. 下一词
   click($('quizNext'));
   log('进入第2词', $('recallWord').textContent!=='balance', $('recallWord').textContent);
 
