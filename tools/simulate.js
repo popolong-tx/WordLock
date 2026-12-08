@@ -138,5 +138,30 @@ ok(nearSound.length===3 && nearSound.every(p=>p && p!==bal.phonetic), '发音干
 ok(phnSim(bal.phonetic, bal.phoneticUk) > 0.8, '音标相似度算法可用');
 ok(meaningSim('平衡','平衡感') > 0, '释义相似度算法可用');
 
+console.log('\n[12] 迷惑性增强：形近构造词 + 语义簇 + 词性/长度同类');
+// 拼写：构造形近词与答案仅 1~2 字母之差
+let spellHigh = 0, spellN = 0;
+for (const cur of S.words.filter(x=>x.phonetic).slice(0,200)) {
+  let ds = distractors(cur,'spelling',3,0);
+  ds.forEach(x=>{ spellN++; if(editDist(x.word,cur.word)<=2) spellHigh++; });
+}
+ok(spellHigh/spellN >= 0.7, '多数拼写干扰项与答案仅差 1~2 字母', (spellHigh/spellN).toFixed(2));
+ok(mutateWord('balance',0).every(w=>editDist(w,'balance')>=1&&editDist(w,'balance')<=2), '构造形近词编辑距离 1~2', mutateWord('balance',0).join(','));
+// 含义：语义簇生效（平衡/均衡同簇，非共享字也能判定）
+ok(semanticClose('平衡','均衡'), '语义簇识别近义（平衡/均衡）');
+ok(semanticClose('美丽','漂亮'), '语义簇识别近义（美丽/漂亮）');
+ok(!semanticClose('平衡','香蕉'), '语义簇区分无关词');
+ok(posOf('名. 公牛')==='n' && posOf('n. 产品')==='n', '中英文词性标注归一化（名./n. 同为名词）');
+ok(posOf('动. 表演')==='v' && posOf('adj. 高效的')==='adj', '动词/形容词标注归一化');
+// 含义：干扰项释义长度与答案接近（不会一眼排除）
+let lenOk=0,lenN=0;
+for (const cur of S.words.filter(x=>normMeaning(x.meaning||'').length<=6).slice(0,200)) {
+  let ds=distractors(cur,'meaning',3,0);
+  ds.forEach(x=>{ lenN++; if(Math.abs(normMeaning(x.meaning).length-normMeaning(cur.meaning).length)<=6) lenOk++; });
+}
+ok(lenOk/lenN>=0.95, '含义干扰项释义长度与答案接近', (lenOk/lenN).toFixed(2));
+// 发音：音素切分应识别双元音
+ok(phnTokens('haɪ').indexOf('aɪ')>=0, 'IPA 双元音正确切分', phnTokens('haɪ').join('/'));
+
 console.log('\n=== 结果: ' + pass + ' 通过 / ' + fail + ' 失败 ===\n');
 process.exit(fail ? 1 : 0);

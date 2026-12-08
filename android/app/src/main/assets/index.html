@@ -326,7 +326,13 @@ function editDist(a,b){
   }
   return prev[lb];
 }
-function phnTokens(p){ return (p||'').toLowerCase().replace(/[^a-z]/g,'').match(/../g)||[]; }
+// IPA 音素切分：长音/双元音/辅音组合优先，避免按 2 字符盲切
+function phnTokens(p){
+  var s=(p||'').toLowerCase().replace(/[\/\[\]ˈˌ'.]/g,'');
+  var re=/aɪ|aʊ|eɪ|oʊ|əʊ|ɔɪ|ɪə|eə|ʊə|ɑː|ɔː|ɜː|iː|uː|tʃ|dʒ|ʃ|ʒ|θ|ð|ŋ|[a-zɑɒɔəɜɪʊæʌeɛɡ]/g;
+  var out=[],m; while((m=re.exec(s))) out.push(m[0]);
+  return out;
+}
 function phnSim(a,b){
   var A=phnTokens(a), B=phnTokens(b);
   if(!A.length||!B.length) return 0;
@@ -334,26 +340,189 @@ function phnSim(a,b){
   var hit=0; A.forEach(function(t){ if(bag[t]>0){ hit++; bag[t]--; } });
   return 2*hit/(A.length+B.length);
 }
-function meaningTokens(m){ return (m||'').replace(/^[a-z]+\.\s*/i,'').split(/[\s,，、\/]/).filter(function(t){return t.length>0;}); }
+// 释义归一化：剥离 "动./名." 词性前缀与括号注释，保留核心中文/英文
+function normMeaning(s){
+  var t=(s||'').replace(/[（(][^）)]*[）)]/g,'');
+  var m=t.match(/(?:^|\/)\s*[名动形副代连叹数介助]\.\s*(.*)$/);
+  if(m) return m[1].trim();
+  return t.replace(/^[a-z]+\.\s*/i,'').trim();
+}
+var POS_MAP={名:'n',n:'n',动:'v',v:'v',形:'adj',adj:'adj',副:'adv',adv:'adv',代:'pron',pron:'pron',连:'conj',conj:'conj',叹:'int',int:'int',数:'num',num:'num',介:'prep',prep:'prep',助:'aux',aux:'aux'};
+function posOf(s){
+  var m=(s||'').match(/(?:^|\/)\s*([名动形副代连叹数介助]|[a-z]+)\./i);
+  if(!m) return '';
+  var k=m[1].toLowerCase();
+  return POS_MAP[k]||'';
+}
+function meaningTokens(m){ return normMeaning(m).toLowerCase().split(/[\s,，、\/]+/).filter(function(t){return t.length>0;}); }
+function cjkChars(s){ return ((s||'').match(/[一-龥]/g)||[]); }
+function bigrams(arr){ var o=[]; for(var i=0;i<arr.length-1;i++) o.push(arr[i]+arr[i+1]); return o; }
+function jac(a,b){
+  var s={}; a.forEach(function(t){ s[t]=1; });
+  var hit=0; b.forEach(function(t){ if(s[t]){ hit++; s[t]=0; } });
+  var u={}; a.concat(b).forEach(function(t){ u[t]=1; });
+  var n=0; for(var k in u) n++;
+  return n?hit/n:0;
+}
 function meaningSim(a,b){
-  var A=meaningTokens(a), B=meaningTokens(b);
-  var hit=0; B.forEach(function(t){ if(A.indexOf(t)>=0) hit++; });
-  var tokenScore=(A.length||B.length)?2*hit/(A.length+B.length):0;
-  // 中文无空格，按汉字重合度补充（"平衡" vs "平衡感"）
-  var ca=(a||'').replace(/^[a-z]+\.\s*/i,''), cb=(b||'').replace(/^[a-z]+\.\s*/i,'');
-  var bag={},i,c;
-  for(i=0;i<ca.length;i++){ c=ca.charAt(i); if(/[一-龥]/.test(c)) bag[c]=1; }
-  var shared=0,total=0;
-  for(i=0;i<cb.length;i++){ c=cb.charAt(i); if(/[一-龥]/.test(c)){ total++; if(bag[c]) shared++; } }
-  var charScore=total?shared/total:0;
-  return Math.max(tokenScore,charScore);
+  var na=normMeaning(a), nb=normMeaning(b);
+  var tokenScore=jac(meaningTokens(a),meaningTokens(b));
+  var ca=cjkChars(na), cb=cjkChars(nb);
+  var charScore=jac(ca,cb);            // 双向 Jaccard，避免"单向包含"虚高
+  var biScore=jac(bigrams(ca),bigrams(cb));
+  var zh=Math.max(charScore,biScore*1.15);
+  var score=Math.max(tokenScore,zh);
+  var pa=posOf(a), pb=posOf(b);
+  if(pa&&pa===pb) score=Math.min(1,score*1.08+0.04); // 同词性更接近
+  return Math.min(1,score);
+}
+// 构造形近词：替换相邻键字母 / 双写 / 删字母 / 相邻换位，编辑距离 1~2
+function mutateWord(w,salt){
+  var base=normAscii(w), out=[];
+  if(base.length<3) return out;
+  var near={a:'es',b:'vd',c:'sx',d:'sf',e:'ar',f:'dg',g:'fh',h:'bgj',i:'uo',j:'hi',k:'l',l:'ki',m:'n',n:'m',o:'iu',p:'q',q:'p',r:'te',s:'ac',t:'fr',u:'io',v:'bw',w:'vv',x:'cs',y:'u',z:'s'};
+  var i,r,reps,ch,cand;
+  for(i=0;i<base.length;i++){
+    ch=base.charAt(i); reps=near[ch]||'';
+    for(r=0;r<reps.length;r++) out.push(base.slice(0,i)+reps.charAt(r)+base.slice(i+1));
+  }
+  for(i=0;i<base.length-1;i++) out.push(base.slice(0,i+1)+base.charAt(i)+base.slice(i+1));
+  for(i=0;i<base.length;i++) out.push(base.slice(0,i)+base.slice(i+1));
+  for(i=0;i<base.length-1;i++) out.push(base.slice(0,i)+base.charAt(i+1)+base.charAt(i)+base.slice(i+2));
+  var seen={},res=[];
+  out.forEach(function(c){
+    var d=editDist(c,base);
+    if(c.length>=2&&d>=1&&d<=2&&!seen[c]){ seen[c]=1; res.push(c); }
+  });
+  var st=(salt||0)*5;
+  return res.slice(st).concat(res.slice(0,st)).slice(0,14);
+}
+// 中文语义簇：同一簇内的词视为"近义迷惑项"。中文近义词常不共享字（平衡/均衡），需人工聚类。
+var SEM_CLUSTERS = [
+  ['平衡','均衡','平稳','稳定','匀称','协调','对等','天平','秤','衡量'],
+  ['美丽','漂亮','好看','漂亮','俊俏','秀丽','优美','美观'],
+  ['大','巨大','庞大','宏大','巨大','宽广','广大','大量'],
+  ['小','微小','细小','渺小','微型','少许','少量'],
+  ['高兴','快乐','开心','愉快','欢喜','喜悦','欢乐','欣喜'],
+  ['悲伤','难过','伤心','忧伤','哀伤','悲痛','忧郁'],
+  ['开始','开端','起始','着手','启动','发起','出发'],
+  ['结束','完成','终结','停止','终止','完毕','收尾'],
+  ['买','购买','采购','购置','购入'],['卖','出售','销售','售卖'],
+  ['看','看见','观看','注视','凝视','瞧','望','扫视','瞥'],
+  ['说','讲','谈论','说话','发言','陈述','表达','讲'],
+  ['走','行走','步行','漫步','散步','迈步','行进'],
+  ['跑','奔跑','跑步','冲刺','疾跑'],
+  ['帮助','协助','援助','帮忙','救助','支援'],
+  ['重要','关键','要紧','重大','主要','核心'],
+  ['困难','艰难','艰巨','麻烦','难题','困境'],
+  ['容易','简单','轻松','简易','简便'],
+  ['快速','迅速','飞快','快捷','急速','敏捷'],
+  ['缓慢','慢慢','迟缓','徐徐','逐渐'],
+  ['人口','人们','居民','民众','人群','市民'],
+  ['著名','有名','知名','出名','闻名','卓越'],
+  ['购买','购物','买东西','采购'],
+  ['国家','国度','邦','民族','祖国'],
+  ['城市','都市','城镇','都会'],
+  ['工作','职业','差事','岗位','任务'],
+  ['学习','读书','攻读','研习','求学'],
+  ['食物','食品','吃食','饮食','餐食','佳肴'],
+  ['饮料','饮品','饮品','喝水'],
+  ['声音','声响','噪音','嗓音','音调','音量'],
+  ['颜色','色彩','色调','色泽'],
+  ['温度','气温','热度','冷暖'],
+  ['天气','气候','气象','天色'],
+  ['父亲','爸爸','爹','家父'],['母亲','妈妈','娘','家母'],
+  ['孩子','儿童','小孩','幼儿','子女','儿女'],
+  ['朋友','伙伴','友人','同伴','知己'],
+  ['老师','教师','导师','教员','先生'],
+  ['学生','学员','学子','弟子'],
+  ['医生','大夫','医师','医者'],
+  ['医院','医院','诊所','卫生院'],
+  ['学校','校园','学堂','教育机构'],
+  ['书','书籍','书本','读物','著作'],
+  ['房子','房屋','住宅','屋子','居所','家'],
+  ['汽车','车子','轿车','车辆','机动车'],
+  ['道路','公路','街道','马路','路线'],
+  ['水','水分','液体','H2O'],
+  ['火','火焰','火光','烈火'],
+  ['山','山脉','山峰','山岳','丘陵'],
+  ['海','海洋','大海','海域','海面'],
+  ['河','河流','河道','江河','溪流'],
+  ['天空','天','苍穹','天际','上空'],
+  ['太阳','阳光','日','日头'],['月亮','月球','月','月牙'],
+  ['春天','春季','开春'],['夏天','夏季','盛夏'],['秋天','秋季','金秋'],['冬天','冬季','寒冬'],
+  ['早晨','早上','清晨','黎明','拂晓'],['晚上','夜晚','夜里','黄昏'],
+  ['时间','时刻','时候','光阴','时序'],
+  ['金钱','钱','货币','钱财','款项'],
+  ['价格','价钱','售价','费用','成本'],
+  ['危险','风险','危机','危害','威胁'],
+  ['安全','平安','安稳','无恙','保险'],
+  ['健康','健壮','康健','身心健全'],
+  ['疾病','病症','病','毛病'],
+  ['计划','打算','规划','方案','安排','筹谋'],
+  ['决定','决心','决断','抉择','判定'],
+  ['知道','了解','明白','懂得','知晓','清楚'],
+  ['思考','思索','考虑','想','琢磨','思维'],
+  ['记忆','记住','回忆','记起','铭记'],
+  ['忘记','遗忘','忘掉','忘却'],
+  ['解释','说明','阐释','解说','诠释'],
+  ['证明','证实','论证','表明','佐证'],
+  ['改变','变化','转变','变动','更改','改造'],
+  ['保持','维持','保留','持续','坚持'],
+  ['增加','增长','增添','提高','提升','增多'],
+  ['减少','降低','削减','减少','缩减','减弱'],
+  ['打开','开启','打开','掀开','开启'],['关闭','关上','合上','封闭'],
+  ['带来','带来','引起','导致','造成'],
+  ['结果','后果','成果','结局','效果'],
+  ['原因','理由','缘由','起因','根源'],
+  ['方法','办法','方式','手段','途径','法子'],
+  ['问题','疑问','难题','问题','题目'],
+  ['回答','答复','回应','应答','解答'],
+  ['请求','要求','恳求','请求','祈求','申请'],
+  ['允许','许可','准许','同意','批准'],
+  ['禁止','制止','阻止','禁止','不许','严禁'],
+  ['选择','挑选','选择','选购','择优'],
+  ['比较','对比','比较','相比','对照'],
+  ['比例','比率','配比','成数'],
+  ['部分','局部','一部分','片段','环节'],
+  ['全部','整体','全体','全部','整个','总计'],
+  ['特殊','特别','独特','非凡','格外'],
+  ['普通','一般','平常','寻常','通常'],
+  ['真实','真正','确实','实际','真确'],
+  ['虚假','假的','虚伪','伪造','不实'],
+  ['正确','对的','准确','恰当','无误'],
+  ['错误','错的','谬误','不正确','偏差'],
+];
+var _clusterOf=null;
+function clusterMap(){
+  if(_clusterOf) return _clusterOf;
+  _clusterOf={};
+  SEM_CLUSTERS.forEach(function(cl,idx){
+    cl.forEach(function(w){ _clusterOf[w]=idx; });
+  });
+  return _clusterOf;
+}
+function semanticClose(a,b){
+  var m=clusterMap(), na=normMeaning(a), nb=normMeaning(b);
+  // 释义可能含多个词（"平衡、均衡"），逐个查簇
+  var ta=na.split(/[、,，;；\/]/), tb=nb.split(/[、,，;；\/]/), i,j;
+  for(i=0;i<ta.length;i++) for(j=0;j<tb.length;j++){
+    var wa=ta[i].trim(), wb=tb[j].trim();
+    if(wa&&wb&&m[wa]!==undefined&&m[wa]===m[wb]) return true;
+  }
+  return false;
 }
 function scoreWord(cur,x,dim){
   var s=0, d=editDist(cur.word,x.word);
   if(dim==='meaning'){
-    s+=meaningSim(cur.meaning,x.meaning)*10;
-    if(d>0&&d<=2) s+=4;
-    if((cur.meaning||'').charAt(0)===(x.meaning||'').charAt(0)) s+=1;
+    // 语义簇优先：近义释义（平衡/均衡）给高分，即使不共享汉字
+    if(semanticClose(cur.meaning,x.meaning)) s+=8;
+    s+=meaningSim(cur.meaning,x.meaning)*6;
+    if(posOf(cur.meaning)&&posOf(cur.meaning)===posOf(x.meaning)) s+=1.5;
+    var la=normMeaning(cur.meaning).length, lb=normMeaning(x.meaning).length;
+    if(Math.abs(la-lb)<=2) s+=1.2;
+    // 形近兜底：同语义场概率更高，但权重低，避免 glance/palace 主导
+    if(d>0&&d<=2) s+=1.5;
   }else if(dim==='spelling'){
     if(d>0&&d<=2) s+=10-d*2;
     else if(d===3) s+=2;
@@ -364,21 +533,24 @@ function scoreWord(cur,x,dim){
     s+=phnSim(cur.phonetic||cur.phoneticUk,x.phonetic||x.phoneticUk)*10;
     if(d>0&&d<=3) s+=2;
   }else if(dim==='phrase'){
-    s+=meaningSim(cur.meaning,x.meaning)*7;
-    if(d>0&&d<=3) s+=3;
+    s+=meaningSim(cur.meaning,x.meaning)*9;
+    if(d>0&&d<=3) s+=2;
   }else if(dim==='example'){
-    s+=meaningSim(cur.meaning,x.meaning)*7;
-    if(d>0&&d<=4) s+=2;
+    s+=meaningSim(cur.meaning,x.meaning)*9;
+    if(d>0&&d<=4) s+=1;
   }
   return s;
 }
 function distractors(cur,dim,n,salt){
+  var curLen=normMeaning(cur.meaning).length;
   var pool=wordPool().filter(function(x){
     if(normAscii(x.word)===normAscii(cur.word) || x.meaning===cur.meaning) return false;
     if(dim==='spelling' && editDist(x.word,cur.word)>3) return false;
     if(dim==='sound' && !(x.phonetic||x.phoneticUk)) return false;
     if(dim==='example' && !(x.examples||[]).some(function(e){return e.cn;})) return false;
     if(dim==='phrase' && !(x.examples||[]).length) return false;
+    // 含义题：过滤掉长度悬殊的释义（"平衡" 配 30 字长句一眼可排除）
+    if((dim==='meaning') && Math.abs(normMeaning(x.meaning).length-curLen)>6) return false;
     return true;
   });
   var scored=[];
@@ -393,7 +565,15 @@ function distractors(cur,dim,n,salt){
     if(dim==='meaning') return x.meaning;
     return x.word;
   }
-  scored.slice(start,start+n*8).forEach(function(o){
+  // 拼写题：优先塞入构造的形近词（编辑距离 1~2，肉眼极难分辨）
+  if(dim==='spelling'){
+    var mut=mutateWord(cur.word,salt);
+    for(var k=0;k<mut.length&&out.length<n;k++){
+      var mw=mut[k];
+      if(!seen[mw]){ seen[mw]=1; out.push({word:mw,meaning:'',phonetic:'',examples:[]}); }
+    }
+  }
+  scored.slice(start,start+n*12).forEach(function(o){
     var v=val(o.x);
     if(v&&!seen[v]&&out.length<n){ seen[v]=1; out.push(o.x); }
   });
