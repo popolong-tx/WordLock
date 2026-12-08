@@ -21,7 +21,7 @@ android {
         minSdk = 23
         targetSdk = 37
         versionCode = 4
-        versionName = "1.1-harmonyos"
+        versionName = "1.1-android"
     }
 
     signingConfigs {
