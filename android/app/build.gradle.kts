@@ -1,1 +1,57 @@
-aW1wb3J0IGphdmEudXRpbC5Qcm9wZXJ0aWVzDQoNCnBsdWdpbnMgew0KICAgIGlkKCJjb20uYW5kcm9pZC5hcHBsaWNhdGlvbiIpDQp9DQoNCi8vIOWPkeW4g+S7k+W6k+S4jeWMheWQq+etvuWQjeadkOaWmeOAguWtmOWcqCAuc2lnbmluZy8g5pe25L2/55So5q2j5byP562+5ZCN77yM5ZCm5YiZ5Zue6YCA5YiwIEFuZHJvaWQgZGVidWcg562+5ZCN44CCDQp2YWwgc2lnbmluZ0ZpbGUgPSByb290UHJvamVjdC5maWxlKCIuc2lnbmluZy9zaWduaW5nLnByb3BlcnRpZXMiKQ0KdmFsIGtleXN0b3JlRmlsZSA9IHJvb3RQcm9qZWN0LmZpbGUoIi5zaWduaW5nL3N0YW5kYWxvbmUucDEyIikNCnZhbCBoYXNSZWxlYXNlU2lnbmluZyA9IHNpZ25pbmdGaWxlLmV4aXN0cygpICYmIGtleXN0b3JlRmlsZS5leGlzdHMoKQ0KdmFsIHNpZ25pbmcgPSBQcm9wZXJ0aWVzKCkuYXBwbHkgew0KICAgIGlmIChzaWduaW5nRmlsZS5leGlzdHMoKSkgc2lnbmluZ0ZpbGUuaW5wdXRTdHJlYW0oKS51c2UgeyBsb2FkKGl0KSB9DQp9DQoNCmFuZHJvaWQgew0KICAgIG5hbWVzcGFjZSA9ICJjb20ud29yZGxvY2suYXBwIg0KICAgIGNvbXBpbGVTZGsgeyB2ZXJzaW9uID0gcmVsZWFzZSgzNykgfQ0KDQogICAgZGVmYXVsdENvbmZpZyB7DQogICAgICAgIGFwcGxpY2F0aW9uSWQgPSAiY29tLndvcmRsb2NrLmFwcCINCiAgICAgICAgbWluU2RrID0gMjMNCiAgICAgICAgdGFyZ2V0U2RrID0gMzcNCiAgICAgICAgdmVyc2lvbkNvZGUgPSAzDQogICAgICAgIHZlcnNpb25OYW1lID0gIjEuMS1oYXJtb255b3MiDQogICAgfQ0KDQogICAgc2lnbmluZ0NvbmZpZ3Mgew0KICAgICAgICBpZiAoaGFzUmVsZWFzZVNpZ25pbmcpIHsNCiAgICAgICAgICAgIGNyZWF0ZSgic3RhbmRhbG9uZSIpIHsNCiAgICAgICAgICAgICAgICBzdG9yZUZpbGUgPSBrZXlzdG9yZUZpbGUNCiAgICAgICAgICAgICAgICBzdG9yZVBhc3N3b3JkID0gc2lnbmluZy5nZXRQcm9wZXJ0eSgic3RvcmVQYXNzd29yZCIpDQogICAgICAgICAgICAgICAga2V5QWxpYXMgPSAic3RhbmRhbG9uZSINCiAgICAgICAgICAgICAgICBrZXlQYXNzd29yZCA9IHNpZ25pbmcuZ2V0UHJvcGVydHkoInN0b3JlUGFzc3dvcmQiKQ0KICAgICAgICAgICAgfQ0KICAgICAgICB9DQogICAgfQ0KDQogICAgYnVpbGRUeXBlcyB7DQogICAgICAgIGRlYnVnIHsNCiAgICAgICAgICAgIGlmIChoYXNSZWxlYXNlU2lnbmluZykgc2lnbmluZ0NvbmZpZyA9IHNpZ25pbmdDb25maWdzLmdldEJ5TmFtZSgic3RhbmRhbG9uZSIpDQogICAgICAgIH0NCiAgICAgICAgcmVsZWFzZSB7DQogICAgICAgICAgICBzaWduaW5nQ29uZmlnID0gc2lnbmluZ0NvbmZpZ3MuZ2V0QnlOYW1lKGlmIChoYXNSZWxlYXNlU2lnbmluZykgInN0YW5kYWxvbmUiIGVsc2UgImRlYnVnIikNCiAgICAgICAgICAgIG9wdGltaXphdGlvbiB7IGVuYWJsZSA9IGZhbHNlIH0NCiAgICAgICAgfQ0KICAgIH0NCg0KICAgIGNvbXBpbGVPcHRpb25zIHsNCiAgICAgICAgc291cmNlQ29tcGF0aWJpbGl0eSA9IEphdmFWZXJzaW9uLlZFUlNJT05fMTENCiAgICAgICAgdGFyZ2V0Q29tcGF0aWJpbGl0eSA9IEphdmFWZXJzaW9uLlZFUlNJT05fMTENCiAgICB9DQoNCiAgICBsaW50IHsNCiAgICAgICAgYWJvcnRPbkVycm9yID0gZmFsc2UNCiAgICAgICAgY2hlY2tSZWxlYXNlQnVpbGRzID0gZmFsc2UNCiAgICB9DQp9DQo=
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+}
+
+// 发布仓库不包含签名材料。存在 .signing/ 时使用正式签名，否则回退到 Android debug 签名。
+val signingFile = rootProject.file(".signing/signing.properties")
+val keystoreFile = rootProject.file(".signing/standalone.p12")
+val hasReleaseSigning = signingFile.exists() && keystoreFile.exists()
+val signing = Properties().apply {
+    if (signingFile.exists()) signingFile.inputStream().use { load(it) }
+}
+
+android {
+    namespace = "com.wordlock.app"
+    compileSdk { version = release(37) }
+
+    defaultConfig {
+        applicationId = "com.wordlock.app"
+        minSdk = 23
+        targetSdk = 37
+        versionCode = 3
+        versionName = "1.1-harmonyos"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("standalone") {
+                storeFile = keystoreFile
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = "standalone"
+                keyPassword = signing.getProperty("storePassword")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("standalone")
+        }
+        release {
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "standalone" else "debug")
+            optimization { enable = false }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
