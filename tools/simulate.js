@@ -106,5 +106,37 @@ S.log[t] = {done: 10}; save();
 ok((S.log[today()].done || 0) >= S.dailyGoal, '完成10词达标');
 ok(isDayDone() && canEnterDesktop(), '达标后可进入桌面（当天有效）');
 
+console.log('\n[10] 五维闯关：题目生成与干扰项');
+let bal = S.words.find(x => x.word === 'balance');
+let dims = dimsFor(bal);
+ok(dims.join(',') === 'meaning,spelling,sound,phrase,example', '带音标例句的词生成五维', dims.join(','));
+ok(dimsFor({word:'x',meaning:'x'}).join(',') === 'meaning,spelling', '无音标例句时降级为两维');
+let qMean = makeDrillQuestion(bal,'meaning',0);
+ok(qMean.opts.length === 4 && qMean.opts.filter(o=>o.ok).length === 1, '含义题四选一且唯一答案', JSON.stringify(qMean.opts));
+ok(qMean.ans === bal.meaning, '含义题答案为该词释义');
+let qSpell = makeDrillQuestion(bal,'spelling',0);
+ok(qSpell.opts.some(o=>o.t===bal.word && o.ok), '拼写题包含正确拼写');
+ok(qSpell.opts.filter(o=>!o.ok).every(o=>editDist(o.t,bal.word)>0 && editDist(o.t,bal.word)<=5), '拼写干扰项为形近词', qSpell.opts.map(o=>o.t+':'+editDist(o.t,bal.word)).join(' '));
+let qSound = makeDrillQuestion(bal,'sound',0);
+ok(qSound.opts.some(o=>o.t===bal.phonetic && o.ok), '发音题包含正确音标');
+ok(qSound.speak === 'balance', '发音题提供朗读按钮');
+let qPhrase = makeDrillQuestion(bal,'phrase',0);
+ok(qPhrase.q.indexOf('______')>=0 && qPhrase.ans.length>0, '词组题挖空例句', qPhrase.q);
+let qEx = makeDrillQuestion(bal,'example',0);
+ok(qEx.q.indexOf(bal.examples[0].en)>=0 && qEx.ans===bal.examples[0].cn, '例句题根据英文选中文');
+ok(qEx.opts.filter(o=>o.ok).length===1, '例句题唯一答案');
+let retryOpts = makeDrillQuestion(bal,'meaning',1).opts.map(o=>o.t).join('|');
+ok(retryOpts !== qMean.opts.map(o=>o.t).join('|'), '重练换一组干扰项/顺序', retryOpts);
+
+console.log('\n[11] 干扰项迷惑性（相似度有效）');
+let nearSpell = distractors(bal,'spelling',3,0).map(x=>x.word);
+let nearMean = distractors(bal,'meaning',3,0).map(x=>x.meaning);
+let nearSound = distractors(bal,'sound',3,0).map(x=>x.phonetic||x.phoneticUk);
+ok(nearSpell.length===3 && nearSpell.every(w=>editDist(w,'balance')<=5), '拼写干扰项edgedist合理', nearSpell.join(','));
+ok(nearMean.length===3 && nearMean.every(m=>m && m!==bal.meaning), '含义干扰项为真实释义', nearMean.join(','));
+ok(nearSound.length===3 && nearSound.every(p=>p && p!==bal.phonetic), '发音干扰项为真实音标', nearSound.join(','));
+ok(phnSim(bal.phonetic, bal.phoneticUk) > 0.8, '音标相似度算法可用');
+ok(meaningSim('平衡','平衡感') > 0, '释义相似度算法可用');
+
 console.log('\n=== 结果: ' + pass + ' 通过 / ' + fail + ' 失败 ===\n');
 process.exit(fail ? 1 : 0);

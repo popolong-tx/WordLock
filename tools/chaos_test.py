@@ -144,9 +144,15 @@ def answer_one():
             ui.tap(n)
             time.sleep(0.4)
             root = ui.dump()
-    # ③ 选择题：点第一个选项（WebView 选项 clickable=false，用 bounds+text 判定）
-    box = ui.find(root, rid="quizOpts")
-    if box is not None:
+    # ③ 五维闯关：逐关答题直到本词结束（最多 12 关，覆盖答错重练）
+    for _ in range(12):
+        root = ui.dump()
+        # 本词结束：回到下一词回忆页或完成页
+        if ui.find(root, rid="recallDone") is not None or ui.find(root, rid="desktopBtn") is not None:
+            break
+        box = ui.find(root, rid="quizOpts")
+        if box is None:
+            break
         bb = [int(x) for x in re.findall(r"\d+", box.get("bounds"))]
         cands = []
         for nd in ui.nodes(root):
@@ -156,16 +162,16 @@ def answer_one():
                 cands.append(nd)
         if cands:
             ui.tap(cands[0])
-            time.sleep(0.5)
+            time.sleep(0.35)
             root = ui.dump()
-    # 下一题
-    if ui.find(root, rid="quizNext") is not None:
-        ui.scroll("down")
-        root = ui.dump()
         n = ui.find(root, rid="quizNext")
         if n is not None:
-            ui.tap(n)
-            time.sleep(0.5)
+            ui.scroll("down")
+            root = ui.dump()
+            n = ui.find(root, rid="quizNext")
+            if n is not None:
+                ui.tap(n)
+                time.sleep(0.35)
     return True
 
 

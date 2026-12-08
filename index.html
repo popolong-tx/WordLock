@@ -78,7 +78,19 @@
   .hint{font-size:14px;color:var(--sub);line-height:1.7;margin:10px 0}
   .big{font-size:22px}
   .kbd{display:inline-block;background:#0c111c;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 10px;font-family:Consolas,monospace;font-size:15px}
-  @media(max-width:760px){.opts{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(3,1fr)}.word{font-size:40px}.card{padding:24px}h1{font-size:26px}.phonetic{font-size:17px}.ex .en{font-size:17px}}
+  /* 五维闯关 */
+  .drill-head{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0 4px}
+  .drill-chip{font-size:14px;padding:7px 14px;border-radius:18px;background:#151e30;border:1px solid var(--line);color:var(--sub)}
+  .drill-chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .drill-chip.pass{background:#163a28;border-color:var(--ok);color:var(--ok)}
+  .drill-chip.fail{background:#3a1c1c;border-color:var(--err);color:#ff9b9b}
+  .drill-tag{display:inline-block;font-size:14px;padding:5px 16px;border-radius:18px;background:#2a2150;color:#c9b8ff;margin-right:8px}
+  .typed{width:100%;font-size:26px;text-align:center;letter-spacing:2px;text-transform:lowercase}
+  .speak{font-size:22px;padding:10px 18px}
+  .blank-opt{font-family:"Times New Roman",serif}
+  .round{font-size:15px;color:var(--sub);margin:8px 0}
+  .round b{color:var(--gold)}
+  @media(max-width:760px){.opts{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(3,1fr)}.word{font-size:40px}.card{padding:24px}h1{font-size:26px}.phonetic{font-size:17px}.ex .en{font-size:17px}.drill-chip{font-size:12px;padding:5px 10px}}
 </style>
 </head>
 <body>
@@ -153,14 +165,21 @@
       </div>
     </div>
 
-    <!-- 步骤3: 选择题巩固 -->
+    <!-- 步骤3: 五维多轮闯关 -->
     <div id="stepQuiz" class="hidden">
+      <div class="drill-head" id="drillHead"></div>
+      <div class="round" id="drillRound"></div>
       <div class="q" id="quizQ"></div>
       <div class="opts" id="quizOpts"></div>
+      <div id="quizTypeWrap" class="row hidden" style="justify-content:center;margin:12px 0">
+        <input class="typed" id="quizTyped" placeholder="输入英文拼写" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="speak hidden" id="speakBtn" title="朗读单词">🔊</button>
+        <button class="primary" id="quizSubmit">提交</button>
+      </div>
       <div id="quizMsg" class="msg"></div>
       <div class="examples" id="quizExample"></div>
       <div class="row" style="justify-content:center">
-        <button class="primary hidden" id="quizNext">下一题 →</button>
+        <button class="primary hidden" id="quizNext">下一词 →</button>
       </div>
     </div>
 
@@ -232,11 +251,11 @@
 
     <div id="tab-help" class="hidden">
       <div class="sub" style="line-height:2">
-        <b>学习方法（费曼 + 记忆曲线）</b><br>
+        <b>学习方法（费曼 + 记忆曲线 + 五维闯关）</b><br>
         1. <b>主动回忆</b>：先看英文，自己说出中文，不看书。<br>
         2. <b>揭示答案 + 自评</b>：对照答案，诚实评价"完全说对/基本对/说错了"。<br>
-        3. <b>选择题巩固</b>：四选一，答错会提示正确答案并继续，不跳过。<br>
-        4. <b>间隔重复</b>：答得越好，下次复习间隔越长（1→2→4→7→15→30天）；答错则缩短间隔、优先重练。<br><br>
+        3. <b>五维闯关</b>：依次检验<b>含义、拼写、发音、词组、例句</b>。选项取自形近、音近、近义的高迷惑干扰项，不是随机乱凑；答错会展示正确答案并自动换一组干扰项重练一次，仍未过关则加入本次重练队列。<br>
+        4. <b>间隔重复</b>：五维全过才按自评延长间隔（1→2→4→7→15→30天）；任一维没过则间隔归零，优先重练。<br><br>
         <b>解锁规则</b>：开机或息屏后再亮屏都会回到锁定页。完成当天目标（默认 10 词）后可"解锁并进入桌面"，当天有效；家长输密码只是<b>临时解锁</b>，屏幕一关闭就失效，再亮屏需重新输入。<br><br>
         <b>键盘快捷键</b>：<span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> 选择选项 / 自评，<span class="kbd">Enter</span> 继续，<span class="kbd">Esc</span> 退出。<br>
         <b>词库来源</b>：手写笔记 + KET A2 + PET B1 + Oxford 3000 B2（FCE） + 初中课标词 + 高中词（含高一），去重后约 5000 词，其中 4700+ 词带音标、4700+ 词带例句。<br>
@@ -285,6 +304,170 @@ function renderExamples(x){
   return (x.examples||[]).map(function(e){
     return '<div class="ex"><div class="en"><span class="exlab">例句</span>'+e.en+'</div><div class="cn">'+e.cn+'</div></div>';
   }).join('');
+}
+
+/* ============ 五维闯关：纯逻辑（相似度 / 干扰项 / 出题） ============ */
+var DRILL_DIMS = {meaning:'含义', spelling:'拼写', sound:'发音', phrase:'词组', example:'例句'};
+var _pool = null;
+function wordPool(){ if(!_pool) _pool = S.words.slice(); return _pool; }
+function normAscii(s){ return (s||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').trim(); }
+function editDist(a,b){
+  a=normAscii(a); b=normAscii(b);
+  var la=a.length, lb=b.length;
+  if(la>28||lb>28) return 99;
+  var prev=[],cur=[],i,j;
+  for(j=0;j<=lb;j++) prev[j]=j;
+  for(i=1;i<=la;i++){
+    cur[0]=i;
+    for(j=1;j<=lb;j++){
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1));
+    }
+    for(j=0;j<=lb;j++) prev[j]=cur[j];
+  }
+  return prev[lb];
+}
+function phnTokens(p){ return (p||'').toLowerCase().replace(/[^a-z]/g,'').match(/../g)||[]; }
+function phnSim(a,b){
+  var A=phnTokens(a), B=phnTokens(b);
+  if(!A.length||!B.length) return 0;
+  var bag={}; B.forEach(function(t){ bag[t]=(bag[t]||0)+1; });
+  var hit=0; A.forEach(function(t){ if(bag[t]>0){ hit++; bag[t]--; } });
+  return 2*hit/(A.length+B.length);
+}
+function meaningTokens(m){ return (m||'').replace(/^[a-z]+\.\s*/i,'').split(/[\s,，、\/]/).filter(function(t){return t.length>0;}); }
+function meaningSim(a,b){
+  var A=meaningTokens(a), B=meaningTokens(b);
+  var hit=0; B.forEach(function(t){ if(A.indexOf(t)>=0) hit++; });
+  var tokenScore=(A.length||B.length)?2*hit/(A.length+B.length):0;
+  // 中文无空格，按汉字重合度补充（"平衡" vs "平衡感"）
+  var ca=(a||'').replace(/^[a-z]+\.\s*/i,''), cb=(b||'').replace(/^[a-z]+\.\s*/i,'');
+  var bag={},i,c;
+  for(i=0;i<ca.length;i++){ c=ca.charAt(i); if(/[一-龥]/.test(c)) bag[c]=1; }
+  var shared=0,total=0;
+  for(i=0;i<cb.length;i++){ c=cb.charAt(i); if(/[一-龥]/.test(c)){ total++; if(bag[c]) shared++; } }
+  var charScore=total?shared/total:0;
+  return Math.max(tokenScore,charScore);
+}
+function scoreWord(cur,x,dim){
+  var s=0, d=editDist(cur.word,x.word);
+  if(dim==='meaning'){
+    s+=meaningSim(cur.meaning,x.meaning)*10;
+    if(d>0&&d<=2) s+=4;
+    if((cur.meaning||'').charAt(0)===(x.meaning||'').charAt(0)) s+=1;
+  }else if(dim==='spelling'){
+    if(d>0&&d<=2) s+=10-d*2;
+    else if(d===3) s+=2;
+    else return 0; // 距离过远不算形近干扰
+    if(normAscii(cur.word).charAt(0)===normAscii(x.word).charAt(0)) s+=2;
+    if(Math.abs(cur.word.length-x.word.length)<=1) s+=1;
+  }else if(dim==='sound'){
+    s+=phnSim(cur.phonetic||cur.phoneticUk,x.phonetic||x.phoneticUk)*10;
+    if(d>0&&d<=3) s+=2;
+  }else if(dim==='phrase'){
+    s+=meaningSim(cur.meaning,x.meaning)*7;
+    if(d>0&&d<=3) s+=3;
+  }else if(dim==='example'){
+    s+=meaningSim(cur.meaning,x.meaning)*7;
+    if(d>0&&d<=4) s+=2;
+  }
+  return s;
+}
+function distractors(cur,dim,n,salt){
+  var pool=wordPool().filter(function(x){
+    if(normAscii(x.word)===normAscii(cur.word) || x.meaning===cur.meaning) return false;
+    if(dim==='spelling' && editDist(x.word,cur.word)>3) return false;
+    if(dim==='sound' && !(x.phonetic||x.phoneticUk)) return false;
+    if(dim==='example' && !(x.examples||[]).some(function(e){return e.cn;})) return false;
+    if(dim==='phrase' && !(x.examples||[]).length) return false;
+    return true;
+  });
+  var scored=[];
+  for(var i=0;i<pool.length;i++){
+    var s=scoreWord(cur,pool[i],dim);
+    if(s>0) scored.push({x:pool[i],s:s});
+  }
+  scored.sort(function(a,b){ return b.s-a.s; });
+  var start=(salt||0)*9, out=[], seen={};
+  function val(x){
+    if(dim==='sound') return x.phonetic||x.phoneticUk;
+    if(dim==='meaning') return x.meaning;
+    return x.word;
+  }
+  scored.slice(start,start+n*8).forEach(function(o){
+    var v=val(o.x);
+    if(v&&!seen[v]&&out.length<n){ seen[v]=1; out.push(o.x); }
+  });
+  if(out.length<n){
+    var fallback=pool.slice().sort(function(a,b){ return scoreWord(cur,a,dim)-scoreWord(cur,b,dim); }).reverse();
+    for(var j=0;j<fallback.length&&out.length<n;j++){
+      var x=fallback[j], v2=val(x);
+      if(v2&&!seen[v2]){ seen[v2]=1; out.push(x); }
+    }
+  }
+  return out;
+}
+function shuffleOpts(arr){
+  var a=arr.slice();
+  for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; }
+  return a;
+}
+function dimsFor(cur){
+  var out=['meaning','spelling'];
+  if(cur.phonetic||cur.phoneticUk) out.push('sound');
+  if((cur.examples||[]).length) out.push('phrase','example');
+  return out;
+}
+function makeDrillQuestion(cur,dim,retry){
+  var ds=distractors(cur,dim,3,retry);
+  var q={dim:dim,type:DRILL_DIMS[dim],opts:[],speak:'',ans:'',q:''};
+  var correct, options;
+  if(dim==='meaning'){
+    correct=cur.meaning||'（无释义）';
+    options=[correct].concat(ds.map(function(x){return x.meaning||'（无释义）';}));
+    q.q='「<b>'+cur.word+'</b>」的意思是？';
+  }else if(dim==='spelling'){
+    correct=cur.word;
+    options=[correct].concat(ds.map(function(x){return x.word;}));
+    q.q='「<b>'+cur.meaning+'</b>」的正确拼写是？'+(cur.phonetic?' <span style="font-size:18px;color:var(--gold);font-family:Times New Roman,serif">/'+cur.phonetic+'/</span>':'');
+  }else if(dim==='sound'){
+    correct=cur.phonetic||cur.phoneticUk;
+    options=[correct].concat(ds.map(function(x){return x.phonetic||x.phoneticUk||'—';}));
+    q.q='「<b>'+cur.word+'</b>」的音标是？';
+    q.speak=cur.word;
+  }else if(dim==='phrase'){
+    var ex=(cur.examples||[])[0];
+    var stem=normAscii(cur.word).split(' ').pop();
+    var re=new RegExp('\\b'+stem.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'[a-z]*\\b','i');
+    if(!re.test(ex.en)) return makeDrillQuestion(cur,'meaning',retry);
+    correct=(ex.en.match(re)||[stem])[0];
+    var cap=correct.charAt(0)===correct.charAt(0).toUpperCase();
+    q.q='补全词组 / 例句：<br><span class="blank-opt">'+ex.en.replace(re,'______')+'</span>';
+    options=[correct].concat(ds.map(function(x){
+      var xs=normAscii(x.word).split(' ').pop();
+      return cap?xs.charAt(0).toUpperCase()+xs.slice(1):xs;
+    }));
+  }else{
+    var exs=(cur.examples||[]).filter(function(e){return e.cn;});
+    if(!exs.length) return makeDrillQuestion(cur,'meaning',retry);
+    var ex2=exs[0];
+    correct=ex2.cn;
+    options=[correct].concat(ds.map(function(x){
+      var xe=(x.examples||[]).filter(function(e){return e.cn;})[0];
+      return xe?xe.cn:'（无例句）';
+    }));
+    q.q='例句「<span class="blank-opt">'+ex2.en+'</span>」的中文意思是？';
+  }
+  var uniq=[],seen={};
+  options.forEach(function(t){ if(t&&!seen[t]){ seen[t]=1; uniq.push(t); } });
+  if(uniq.length<4){
+    for(var i=0;i<wordPool().length&&uniq.length<4;i++){
+      var pad=wordPool()[i][(dim==='meaning'||dim==='example')?'meaning':'word'];
+      if(pad&&!seen[pad]){ seen[pad]=1; uniq.push(pad); }
+    }
+  }
+  q.ans=correct;
+  q.opts=shuffleOpts(uniq.slice(0,4).map(function(t){return {t:t,ok:t===correct};}));
+  return q;
 }
 
 /* ============ 调度：艾宾浩斯/SM-2 简化 ============ */
@@ -413,7 +596,7 @@ var step = '';
 var current = null;
 
 function startStudy(){
-  Q = pickToday(); qi=0;
+  Q = pickToday(); qi=0; rework=[]; reworkMode=false;
   doneToday = (S.log[today()]||{}).done||0;
   if(!Q.length){ renderLock(); return; }
   show('studyView');
@@ -425,10 +608,17 @@ function updateStudyBar(){
   document.getElementById('studyMeta').textContent='今日已完成 '+doneToday+' / '+target+' 词 · 队列剩余 '+(Q.length-qi)+' 词';
 }
 function nextWord(){
-  if(doneToday>=S.dailyGoal && qi>=0){ // 达标后可结束
-    showDone(); return;
+  if(reworkMode){
+    if(qi>=Q.length){ reworkMode=false; showDone(); return; }
+  }else{
+    if(doneToday>=S.dailyGoal && qi>=0){ // 达标后结束，未掌握的词在完成页提示重练
+      showDone(); return;
+    }
+    if(qi>=Q.length){
+      if(rework.length){ nextRework(); return; }
+      showDone(); return;
+    }
   }
-  if(qi>=Q.length){ showDone(); return; }
   current = Q[qi];
   step='recall';
   document.getElementById('stepRecall').classList.remove('hidden');
@@ -438,7 +628,7 @@ function nextWord(){
   document.getElementById('recallWord').textContent=current.word;
   document.getElementById('recallPhonetic').innerHTML=renderPhonetic(current);
   document.getElementById('recallStage').textContent=current.stage||'我的笔记';
-  document.getElementById('feynmanStep').innerHTML='第 <b>'+(qi+1)+'</b> 词 · <b style="color:var(--accent)">① 主动回忆</b> → ② 对照自评 → ③ 选择题巩固';
+  document.getElementById('feynmanStep').innerHTML='第 <b>'+(qi+1)+'</b> 词 · <b style="color:var(--accent)">① 主动回忆</b> → ② 对照自评 → ③ 五维闯关';
   updateStudyBar();
 }
 document.getElementById('recallDone').onclick=function(){
@@ -452,68 +642,139 @@ document.getElementById('recallDone').onclick=function(){
   var tip=document.getElementById('revealTip');
   if(current.note){ tip.textContent='提示：'+current.note; tip.classList.remove('hidden'); }
   else tip.classList.add('hidden');
-  document.getElementById('feynmanStep').innerHTML='第 <b>'+(qi+1)+'</b> 词 · ① 主动回忆 → <b style="color:var(--accent)">② 对照自评</b> → ③ 选择题巩固';
+  document.getElementById('feynmanStep').innerHTML='第 <b>'+(qi+1)+'</b> 词 · ① 主动回忆 → <b style="color:var(--accent)">② 对照自评</b> → ③ 五维闯关';
 };
 document.querySelectorAll('#stepReveal button[data-grade]').forEach(function(b){
-  b.onclick=function(){ var g=parseInt(b.getAttribute('data-grade')); schedule(current.word,g); showQuizAfterReveal(g); };
+  b.onclick=function(){ var g=parseInt(b.getAttribute('data-grade')); schedule(current.word,g); startDrill(); };
 });
-function showQuizAfterReveal(grade){
-  step='quiz';
+
+/* ============ 五维闯关：状态机 ============ */
+var drill=null;          // {dims, idx, retry, results, q}
+var rework=[];           // 未过关词，完成主队列后重练
+var reworkMode=false;
+function startDrill(){
+  step='drill';
   document.getElementById('stepReveal').classList.add('hidden');
   document.getElementById('stepQuiz').classList.remove('hidden');
-  document.getElementById('feynmanStep').innerHTML='第 <b>'+(qi+1)+'</b> 词 · ① 主动回忆 → ② 对照自评 → <b style="color:var(--accent)">③ 选择题巩固</b>';
-  // 生成四选一
-  var correct = current.meaning;
-  var others = S.words.filter(function(x){ return x.word!==current.word && x.meaning!==correct; });
-  var opts = [ {t:correct,ok:true} ];
-  for(var i=0;i<3 && i<others.length;i++) opts.push({t:others[Math.floor(Math.random()*others.length)].meaning,ok:false});
-  // 打乱
-  opts.sort(function(){return Math.random()-0.5;});
+  document.getElementById('feynmanStep').innerHTML='第 <b>'+(qi+1)+'</b> 词 · ① 主动回忆 → ② 对照自评 → <b style="color:var(--accent)">③ 五维闯关</b>';
+  drill={dims:dimsFor(current), idx:0, retry:0, results:[], q:null};
+  renderDrillQuestion();
+}
+function renderDrillHead(){
+  var h='';
+  drill.dims.forEach(function(d,i){
+    var r=drill.results[i], cls='drill-chip';
+    if(r===true) cls+=' pass'; else if(r===false) cls+=' fail'; else if(i===drill.idx) cls+=' active';
+    h+='<span class="'+cls+'">'+DRILL_DIMS[d]+(r===true?' ✓':r===false?' ✗':'')+'</span>';
+  });
+  document.getElementById('drillHead').innerHTML=h;
+  document.getElementById('drillRound').innerHTML='第 <b>'+(drill.idx+1)+'</b> / '+drill.dims.length+' 关'+(drill.retry>0?' · 重练第 '+(drill.retry+1)+' 次':'');
+}
+function renderDrillQuestion(){
+  var q=makeDrillQuestion(current,drill.dims[drill.idx],drill.retry);
+  drill.q=q;
+  renderDrillHead();
+  document.getElementById('quizQ').innerHTML=q.q;
   var box=document.getElementById('quizOpts'); box.innerHTML='';
-  opts.forEach(function(o,idx){
+  q.opts.forEach(function(o,i){
     var d=document.createElement('div'); d.className='opt'; d.textContent=o.t;
-    d.onclick=function(){ answerQuiz(d,o,box); };
+    d.onclick=function(){ answerDrill(d,o,box); };
     box.appendChild(d);
   });
-  document.getElementById('quizQ').innerHTML='「<b>'+current.word+'</b>」的意思是？'+(current.phonetic?' <span style="font-size:18px;color:var(--gold);font-family:Times New Roman,serif">/'+current.phonetic+'/</span>':'');
-  document.getElementById('quizExample').innerHTML='';
+  var sb=document.getElementById('speakBtn');
+  if(q.speak){ sb.classList.remove('hidden'); sb.onclick=function(){ speakWord(q.speak); }; }
+  else sb.classList.add('hidden');
   var m=document.getElementById('quizMsg'); m.textContent=''; m.className='msg';
+  document.getElementById('quizExample').innerHTML='';
   document.getElementById('quizNext').classList.add('hidden');
 }
-function answerQuiz(el,o,box){
-  if(step!=='quiz') return;
-  step='answered';
+function speakWord(w){
+  try{
+    if(!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(w); u.lang='en-US'; u.rate=0.85;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function answerDrill(el,o,box){
+  if(step!=='drill') return;
+  step='drill-answered';
   var m=document.getElementById('quizMsg');
   Array.prototype.forEach.call(box.children,function(c){ c.style.pointerEvents='none'; });
   if(o.ok){
-    el.classList.add('right'); m.className='msg ok'; m.textContent='✅ 答对了！';
+    el.classList.add('right');
+    drill.results[drill.idx]=true;
+    m.className='msg ok'; m.textContent='✅ 答对了！';
+    document.getElementById('quizExample').innerHTML=renderExamples(current);
   }else{
-    el.classList.add('wrong'); m.className='msg err';
-    m.textContent='❌ 答错了，正确答案是：'+current.meaning;
-    Array.prototype.forEach.call(box.children,function(c){ if(c.textContent===current.meaning) c.classList.add('right'); });
-    // 答错重练：重置进度
-    schedule(current.word,1);
+    el.classList.add('wrong');
+    m.className='msg err';
+    m.textContent='❌ 答错了，正确答案是：'+drill.q.ans+'。换一组干扰项再练一次。'+(drill.retry>0?'（这是最后一次机会）':'');
+    Array.prototype.forEach.call(box.children,function(c){ if(c.textContent===drill.q.ans) c.classList.add('right'); });
+    document.getElementById('quizExample').innerHTML=renderExamples(current);
+    if(drill.retry>=1) drill.results[drill.idx]=false;
+    drill.retry++;
   }
-  // 完成一个词
-  doneToday++;
-  var t=today(); if(!S.log[t]) S.log[t]={done:0}; S.log[t].done=doneToday; save();
-  updateStudyBar();
-  document.getElementById('quizExample').innerHTML=renderExamples(current);
+  renderDrillHead();
+  var last=drill.idx>=drill.dims.length-1;
+  var needRetry=(!o.ok && drill.retry<=1);
+  document.getElementById('quizNext').textContent=needRetry?'再练一次 →':(last?'下一关 →':'下一关 →');
   document.getElementById('quizNext').classList.remove('hidden');
 }
-document.getElementById('quizNext').onclick=function(){ qi++; nextWord(); };
+document.getElementById('quizNext').onclick=function(){
+  if(step==='drill-answered'){
+    var needRetry=(drill.results[drill.idx]===undefined);
+    if(needRetry){ drill.retry=Math.max(1,drill.retry); renderDrillQuestion(); step='drill'; return; }
+    if(drill.idx<drill.dims.length-1){ drill.idx++; drill.retry=0; renderDrillQuestion(); step='drill'; }
+    else finishWord();
+  }else if(step==='answered'){ qi++; nextWord(); }
+};
+function finishWord(){
+  step='answered';
+  var passed=drill.results.filter(function(r){return r===true;}).length;
+  var allOk=passed===drill.dims.length;
+  if(!allOk){
+    schedule(current.word,1);
+    if(rework.indexOf(current)<0) rework.push(current);
+  }
+  if(!reworkMode){
+    doneToday++;
+    var t=today(); if(!S.log[t]) S.log[t]={done:0}; S.log[t].done=doneToday; save();
+    updateStudyBar();
+  }
+  var m=document.getElementById('quizMsg');
+  m.className=allOk?'msg ok':'msg err';
+  m.textContent=allOk?('✅ 五维全部掌握：'+current.word):('本词通过 '+passed+'/'+drill.dims.length+' 维，将加入重练');
+  document.getElementById('quizExample').innerHTML=renderExamples(current);
+  document.getElementById('quizNext').textContent='下一词 →';
+  document.getElementById('quizNext').classList.remove('hidden');
+}
+function nextRework(){
+  reworkMode=true;
+  Q=rework.slice(); rework=[]; qi=0;
+  if(!Q.length){ showDone(); return; }
+  show('studyView'); nextWord();
+}
 function showDone(){
   step='done';
+  window.__drillAskedRework=false;
   document.getElementById('stepRecall').classList.add('hidden');
   document.getElementById('stepReveal').classList.add('hidden');
   document.getElementById('stepQuiz').classList.add('hidden');
   document.getElementById('stepDone').classList.remove('hidden');
   document.getElementById('feynmanStep').textContent='';
-  document.getElementById('doneMsg').innerHTML='今日完成 <b>'+doneToday+'</b> 个词，达标线 '+S.dailyGoal+' 词。<br>间隔重复已记录，明天会优先复习到期的词。';
+  var extra = rework.length
+    ? '<br><b style="color:var(--warn)">还有 '+rework.length+' 个词未五维掌握，点「重练未掌握词」巩固。</b>'
+    : '';
+  document.getElementById('doneMsg').innerHTML='今日完成 <b>'+doneToday+'</b> 个词，达标线 '+S.dailyGoal+' 词。<br>每个词都经过含义、拼写、发音、词组、例句五维检验。'+extra+'<br>间隔重复已记录，明天会优先复习到期的词。';
+  document.getElementById('doneAgain').textContent = rework.length ? ('重练未掌握词（'+rework.length+'）') : '继续加练';
   updateStudyBar();
 }
 document.getElementById('doneUnlock').onclick=function(){ goDesktop(); };
-document.getElementById('doneAgain').onclick=function(){ Q=pickToday(); qi=Math.min(qi,Q.length-1); nextWord(); };
+document.getElementById('doneAgain').onclick=function(){
+  if(rework.length){ nextRework(); return; }
+  Q=pickToday(); qi=Math.min(qi,Q.length-1); rework=[]; reworkMode=false; nextWord();
+};
 document.getElementById('quitBtn').onclick=function(){ renderLock(); };
 
 /* ============ 菜单 ============ */
@@ -620,9 +881,9 @@ function doImport(data){
 document.addEventListener('keydown',function(e){
   if(document.activeElement && document.activeElement.tagName==='INPUT') return;
   var k=e.key;
-  if(step==='quiz'){
+  if(step==='drill' || step==='drill-answered'){
     var opts=document.getElementById('quizOpts').children;
-    if(['1','2','3','4'].indexOf(k)>=0 && opts[parseInt(k)-1]) opts[parseInt(k)-1].click();
+    if(step==='drill' && ['1','2','3','4'].indexOf(k)>=0 && opts[parseInt(k)-1]) opts[parseInt(k)-1].click();
     if(k==='Enter') document.getElementById('quizNext').click();
   }else if(step==='reveal'){
     if(k==='1') document.querySelector('#stepReveal button[data-grade="5"]').click();
