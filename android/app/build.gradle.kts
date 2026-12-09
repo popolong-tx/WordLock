@@ -20,7 +20,7 @@ android {
         applicationId = "com.wordlock.app"
         minSdk = 23
         targetSdk = 37
-        versionCode = 4
+        versionCode = 5
         versionName = "1.1-harmonyos"
     }
 

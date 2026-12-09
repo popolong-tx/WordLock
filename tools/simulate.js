@@ -27,13 +27,18 @@ function ok(cond, label, extra) {
 console.log('\n=== 单词锁 WordLock 逻辑模拟 ===\n');
 
 console.log('[1] 词库加载');
-ok(S.words.length === 8806, '总词数 8806', '实际 ' + S.words.length);
+ok(S.words.length === 10137, '总词数 10137', '实际 ' + S.words.length);
 ok(S.words.filter(x => x.source === 'mine').length === 143, '自有笔记 143 词');
 ok(S.words.filter(x => x.source === 'ket').length === 1719, 'KET A2 1719 词');
-ok(S.words.filter(x => x.source === 'pet').length === 1469, 'PET B1 1469 词');
-ok(S.words.filter(x => x.source === 'junior').length === 323, '初中 323 词');
-ok(S.words.filter(x => x.source === 'senior').length === 1116, '高中 1116 词');
-ok(S.words.filter(x => x.source === 'fce').length >= 4000, 'FCE B2 >= 4000 词', '实际 ' + S.words.filter(x => x.source === 'fce').length);
+ok(S.words.filter(x => x.source === 'pet').length === 1467, 'PET B1 1467 词');
+ok(S.words.filter(x => x.source === 'junior').length === 217, '初中 217 词');
+ok(S.words.filter(x => x.source === 'senior').length === 689, '高中 689 词');
+ok(S.words.filter(x => x.source === 'fce').length === 2398, 'FCE B2（剑桥EVP标准）2398 词', '实际 ' + S.words.filter(x => x.source === 'fce').length);
+ok(S.words.filter(x => x.source === 'toefl').length === 3504, 'TOEFL 独立分类 3504 词', '实际 ' + S.words.filter(x => x.source === 'toefl').length);
+// FCE 标准性验证：全部来自剑桥 EVP B2，带中文释义+例句，含短语动词/固定搭配
+var fce = S.words.filter(x => x.source === 'fce');
+ok(fce.every(x => x.meaning && x.examples.length), 'FCE 全部带中文释义与例句');
+ok(fce.filter(x => / / .test(x.word) || x.word.indexOf('/') >= 0).length > 700, 'FCE 含足量短语/搭配（EVP 特色）', '实际 ' + fce.filter(x => / /.test(x.word) || x.word.indexOf('/') >= 0).length);
 ok(S.pwd === '000000' && S.dailyGoal === 10, '默认密码 000000 / 目标 10');
 ok(S.scope === 'all', '默认学习范围为全部');
 
