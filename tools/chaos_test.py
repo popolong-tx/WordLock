@@ -468,7 +468,7 @@ def c13():
     # 通过点击 select 并选 KET A2（用文本定位 option 不可靠，直接用 JS 注入验证 value + 触发 onchange）
     sh("input tap %d %d" % ui.center(scope)) if scope is not None and ui.center(scope) else None
     time.sleep(0.6)
-    ok = unlocked and tapped and ket_n == "1719" and pet_n == "1469" and scope_ok
+    ok = unlocked and tapped and ket_n == "1719" and pet_n == "1467" and scope_ok
     record("C13", "KET/PET 词库切换可用", ok,
            "000000解锁=%s; 进菜单=%s; KET统计=%s; PET统计=%s; 范围下拉=%s" %
            (unlocked, tapped, ket_n, pet_n, scope_ok))

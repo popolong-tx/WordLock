@@ -1,16 +1,16 @@
 # 单词锁混沌测试报告
 
-- 时间：2026-12-08 18:23:25 ~ 2026-12-08 18:38:30
+- 时间：2026-12-09 22:11:18 ~ 2026-12-09 22:26:19
 - 环境：Android TV 模拟器 emulator-5554 / API 36 / 1920x1080
 - APK：wordlock/android/app/build/outputs/apk/release/app-release.apk
 - 方式：随机暴力点击、快速切走风暴、错误密码、息屏连击、服务禁用/进程被杀、答题中断
 
 | 编号 | 场景 | 结果 | 关键证据 |
 |---|---|---|---|
-| C01 | 未解锁 HOME 切走被拉回 | PASS | 立即=com.wordlock.app 最终=com.wordlock.app; 日志: 12-08 18:23:29.481  2584  2584 D WordLock: pull force=false / 12-08 18:23:29.637  2584  2584 D WordLock: pull force=false / 12-08 18:23:29.637  2584  2584 D WordLock: pull skipped: cooldown |
+| C01 | 未解锁 HOME 切走被拉回 | PASS | 立即=com.google.android.tvlauncher 最终=com.wordlock.app; 日志: 12-09 22:11:22.514  2674  2674 D WordLock: pull force=false |
 | C02 | 未解锁 应用管理器/设置切走被拉回 | PASS | 立即=com.android.tv.settings 最终=com.wordlock.app |
 | C03 | 快速切走风暴后仍回前台且无 ANR/崩溃 | PASS | 最终=com.wordlock.app; 新增ANR=[]; 崩溃=[] |
-| C04 | monkey 250 次暴力点击后应用存活且锁定 | PASS | 最终=com.wordlock.app; 进程=u0_a96        2584   464   33356460 195760 0                   0 S com.wordlock.app; ANR=[] |
+| C04 | monkey 250 次暴力点击后应用存活且锁定 | PASS | 最终=com.wordlock.app; 进程=u0_a96        2674   473   33254148 198212 0                   0 S com.wordlock.app; ANR=[] |
 | C05 | 连续错误密码不放行 | PASS | 放行日志=[]; 桌面按钮=False; 焦点=com.wordlock.app |
 | C06 | 密码解锁后反复切走不被拉回 | PASS | 解锁日志=True; 最终=com.android.tv.settings; 放行日志=1 |
 | C07 | 临时解锁息屏连击后重新上锁 | PASS | 焦点=com.wordlock.app; 清除临时=True; 密码框=True; 桌面按钮=False; ANR=[] |
@@ -19,7 +19,7 @@
 | C10 | 守护服务禁用/启用后均不被切走 | PASS | 禁用时焦点=com.wordlock.app; 服务恢复=True; 恢复后焦点=com.wordlock.app |
 | C11 | 进程被杀后重启并恢复守护 | PASS | 杀后进程=; 重启焦点=com.wordlock.app; 恢复后焦点=com.wordlock.app |
 | C12 | 全程无 ANR / 无崩溃 | PASS | ANR=[]; FATAL=[]; watchdog次数=0; 强制拉回次数=0 |
-| C13 | KET/PET 词库切换可用 | PASS | 000000解锁=True; 进菜单=True; KET统计=1719; PET统计=1469; 范围下拉=True |
+| C13 | KET/PET 词库切换可用 | PASS | 000000解锁=True; 进菜单=True; KET统计=1719; PET统计=1467; 范围下拉=True |
 | C14 | 修改密码需先验证旧密码 | PASS | 旧/新密码框=True; 错误旧密码提示=True |
 
 **通过 14 / 14**
