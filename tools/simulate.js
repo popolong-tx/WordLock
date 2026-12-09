@@ -27,13 +27,13 @@ function ok(cond, label, extra) {
 console.log('\n=== 单词锁 WordLock 逻辑模拟 ===\n');
 
 console.log('[1] 词库加载');
-ok(S.words.length === 4984, '总词数 4984', '实际 ' + S.words.length);
+ok(S.words.length === 8806, '总词数 8806', '实际 ' + S.words.length);
 ok(S.words.filter(x => x.source === 'mine').length === 143, '自有笔记 143 词');
 ok(S.words.filter(x => x.source === 'ket').length === 1719, 'KET A2 1719 词');
 ok(S.words.filter(x => x.source === 'pet').length === 1469, 'PET B1 1469 词');
 ok(S.words.filter(x => x.source === 'junior').length === 323, '初中 323 词');
 ok(S.words.filter(x => x.source === 'senior').length === 1116, '高中 1116 词');
-ok(S.words.filter(x => x.source === 'fce').length === 214, 'FCE 托底 214 词');
+ok(S.words.filter(x => x.source === 'fce').length >= 4000, 'FCE B2 >= 4000 词', '实际 ' + S.words.filter(x => x.source === 'fce').length);
 ok(S.pwd === '000000' && S.dailyGoal === 10, '默认密码 000000 / 目标 10');
 ok(S.scope === 'all', '默认学习范围为全部');
 

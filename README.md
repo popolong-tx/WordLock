@@ -58,7 +58,8 @@
 | 费曼三步 | 主动回忆 → 对照自评 → 五维闯关；卡片、选项与答后反馈都带音标和例句 |
 | 五维闯关 | 每个词依次检验含义、拼写、发音、词组、例句；干扰项按形近（编辑距离）、音近（音素重合）、近义（释义/汉字重合）生成，不是随机乱凑。答错展示正确答案并自动换一组干扰项重练一次，仍未过关则加入本次重练队列，五维全过才延长复习间隔 |
 | 记忆曲线 | 完全对 1→2→4→7→15→30 天；基本对短间隔；答错归零重练；到期词优先 |
-| 词库 | 4984 词：手写笔记 143 + KET A2 1719 + PET B1 1469 + FCE/Oxford B2 214 + 初中 323 + 高中 1116；音标覆盖 4768 词，例句覆盖 4731 词 |
+| 词库 | 8806 词：手写笔记 143 + KET A2 1719 + PET B1 1469 + FCE B2 4036（Oxford 3000 + TOEFL B2-C1）+ 初中 323 + 高中 1116；音标覆盖 8590 词，例句覆盖 8553 词 |
+| 词库升级 | 内置词库带版本号，更新后自动替换本地词库并按词形迁移学习进度，密码/设置/日志/自导入词均保留 |
 | 词库筛选 | 设置页可切换「全部 / 我的笔记 / 初中 / 高中 / FCE B2 / 只看 KET A2 / 只看 PET B1」 |
 | 词库导入 | 支持本程序 JSON 与 StudyOnTV 题库 JSON，自动去重，保留 `phonetic`、`examples` 字段 |
 | 学习统计 | 总词数 / 笔记 / KET / PET / 初中 / 高中 / FCE / 今日待复习；进度保存在 localStorage，跨重启不丢 |
@@ -73,7 +74,7 @@
 
 ```
 wordlock/
-├── index.html                 主程序（4984 词已内嵌，单文件可运行）
+├── index.html                 主程序（8806 词已内嵌，单文件可运行）
 ├── docs/screenshots/          使用截图
 ├── data/
 │   ├── mywords.json           手写笔记词条
@@ -84,8 +85,10 @@ wordlock/
 ├── tools/
 │   ├── download_banks.py      下载开源词库
 │   ├── download_ketpet.py     下载 KET/PET 词表
+│   ├── download_toefl.py      下载 TOEFL 词表（扩充 FCE）
 │   ├── check_banks.py         核查词库去重与释义覆盖
 │   ├── make_full_bank.py      合并六类词库并补音标例句
+│   ├── test_migration.js      词库版本迁移测试
 │   ├── parse_words.py         从手写笔记转写稿解析词条
 │   ├── make_fce.py            生成 FCE 词库
 │   ├── build.py               内嵌词库 + 生成 StudyOnTV 题库
@@ -137,12 +140,12 @@ cd android
 ## 词库来源
 
 - 手写笔记：用户提供的 13 张照片转写。
-- FCE 托底：Oxford 3000 CEFR B2 级别词表。
+- FCE：Oxford 3000 CEFR B2 级别词表 + [wutao667/english-vocab-lists](https://github.com/wutao667/english-vocab-lists) 的 TOEFL B2-C1 词表（5072 词，含音标与例句），合并去重后共 4036 词。
 - KET/PET：[wutao667/english-vocab-lists](https://github.com/wutao667/english-vocab-lists) 的剑桥 A2 Key / B1 Preliminary 2025 版词表。
 - 初中/高中：[KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) 的带例句词表。
 - StudyOnTV：仅参考「先学再解锁」模式与题库格式，未复制其源码。
 
-KET/PET 与初高中词库来自开源词表，**仅限个人家庭学习使用，勿商用**。
+KET/PET/FCE 与初高中词库来自第三方词表，**仅限个人家庭学习使用，勿商用**。其中 TOEFL 词表原始出处与授权状况不明（见来源仓库 README），如需商用请替换该部分数据。
 
 ## 后续加词流程
 

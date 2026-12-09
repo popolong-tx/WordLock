@@ -105,8 +105,8 @@
   // 9. 词库/设置页
   click($('toMenuBtn'));
   log('菜单页可见', !$('menuView').classList.contains('hidden'));
-  log('概览总词数4984', $('ovTotal').textContent==='4984', $('ovTotal').textContent);
-  log('分阶段统计正确', $('ovMine').textContent==='143' && $('ovKet').textContent==='1719' && $('ovPet').textContent==='1469' && $('ovJunior').textContent==='323' && $('ovSenior').textContent==='1116' && $('ovFce').textContent==='214',
+  log('概览总词数8806', $('ovTotal').textContent==='8806', $('ovTotal').textContent);
+  log('分阶段统计正确', $('ovMine').textContent==='143' && $('ovKet').textContent==='1719' && $('ovPet').textContent==='1469' && $('ovJunior').textContent==='323' && $('ovSenior').textContent==='1116' && Number($('ovFce').textContent)>=4000,
       [$('ovMine').textContent,$('ovKet').textContent,$('ovPet').textContent,$('ovJunior').textContent,$('ovSenior').textContent,$('ovFce').textContent].join('/'));
   log('预览带音标', /\//.test($('ovList').innerHTML));
 
