@@ -153,6 +153,19 @@ for x in load_jsonl("高中"):
             ex.append({"en": en, "cn": cn})
     add(w, meaning, "", "senior", "高中", x.get("us") or "", x.get("uk") or "", ex)
 
+# 7) TOEFL 词表（B2-C1）扩充 FCE，含音标与例句，按词形去重（放在最后，不覆盖 KET/PET/初高中）
+toefl = load_ketpet("toefl")
+toefl_hit = 0
+for x in toefl:
+    w = (x.get("word") or "").strip()
+    ipa = (x.get("ipa") or "").strip().strip("/")
+    ipa_uk = ipa.split(",")[0].strip() if ipa else ""
+    ex = []
+    if (x.get("example") or "").strip():
+        ex.append({"en": x["example"].strip(), "cn": (x.get("example_zh") or "").strip()})
+    if add(w, x.get("zh") or "", "", "fce", "FCE B2", ipa_uk, ipa_uk, ex):
+        toefl_hit += 1
+
 out = {"words": words}
 path = os.path.join(DATA, "full-bank.json")
 with open(path, "w", encoding="utf-8") as f:
