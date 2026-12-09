@@ -33,6 +33,27 @@ def load_ketpet(name):
         return json.load(f)
 
 
+# 音标补充索引：初高中词库 + TOEFL（仅用于给 EVP 单词补音标，TOEFL 词本身不进词库）
+ipa_ref = {}
+for _stage in ["初中", "高中"]:
+    for x in load_jsonl(_stage):
+        _w = (x.get("word") or "").strip().lower()
+        _ipa = x.get("us") or x.get("uk") or ""
+        if _w and _ipa and _w not in ipa_ref:
+            ipa_ref[_w] = _ipa.strip("/")
+for x in load_ketpet("toefl"):
+    _w = (x.get("word") or "").strip().lower()
+    _ipa = (x.get("ipa") or "").strip().strip("/")
+    if _w and _ipa and _w not in ipa_ref:
+        ipa_ref[_w] = _ipa.split(",")[0].strip()
+
+
+POS_ZH = {"noun": "名", "verb": "动", "adjective": "形", "adverb": "副",
+          "preposition": "介", "pronoun": "代", "conjunction": "连",
+          "exclamation": "叹", "determiner": "代", "phrase": "", "phrasal verb": "动",
+          "idiom": ""}
+
+
 # 音标/例句索引（小写 -> 原始记录），KET/PET 自带音标例句，无需 enrich
 ref = {}
 for stage in ["初中", "高中"]:
@@ -86,6 +107,26 @@ for x in my["words"]:
         my_hit += 1
     add(x["word"], x["meaning"], x.get("note", ""), "mine", "我的笔记", ph, phuk, ex)
 
+# 1.5) FCE（剑桥 EVP B2 标准词库，2432 词）—— 优先占位，保证 FCE 分类为纯标准词
+# 来源：shelfom/cambridge-fce-flashcards， Cambridge English Vocabulary Profile B2，
+#       已剔除 KET/PET 覆盖词，全部带中文释义、英文释义、例句、主题标签。
+evp = load_ketpet("fce-evp")["entries"]
+fce_hit = 0
+for e in evp:
+    w = (e.get("headword") or "").strip()
+    glosses = e.get("chineseGlosses") or []
+    meaning = "；".join(g.strip() for g in glosses if g and g.strip())
+    if meaning:
+        pos = POS_ZH.get(e.get("partOfSpeech", ""), "")
+        if pos and not meaning.startswith(pos + "."):
+            meaning = pos + ". " + meaning
+    ex = []
+    if (e.get("example") or "").strip():
+        ex.append({"en": e["example"].strip(), "cn": meaning})
+    ipa = ipa_ref.get(w.strip().lower(), "")
+    if add(w, meaning, "", "fce", "FCE B2", ipa, ipa, ex):
+        fce_hit += 1
+
 # 2) KET（A2 Key）—— 用自带的英式音标 + 中文 + 例句
 ket = load_ketpet("ket")
 ket_hit = 0
@@ -112,16 +153,7 @@ for x in pet:
     if add(w, x.get("zh") or "", "", "pet", "PET B1", ipa_uk, ipa_uk, ex):
         pet_hit += 1
 
-# 4) FCE 托底词
-fce = load_json("fce.json")
-fce_hit = 0
-for x in fce["words"]:
-    ph, phuk, ex = enrich(x["word"])
-    if ph or ex:
-        fce_hit += 1
-    add(x["word"], x["meaning"], "", "fce", "FCE B2", ph, phuk, ex)
-
-# 5) 初中词库
+# 4) 初中词库
 for x in load_jsonl("初中"):
     w = (x.get("word") or "").strip()
     trans = x.get("translations") or []
@@ -137,7 +169,7 @@ for x in load_jsonl("初中"):
             ex.append({"en": en, "cn": cn})
     add(w, meaning, "", "junior", "初中", x.get("us") or "", x.get("uk") or "", ex)
 
-# 6) 高中词库（含高一）
+# 5) 高中词库（含高一）
 for x in load_jsonl("高中"):
     w = (x.get("word") or "").strip()
     trans = x.get("translations") or []
@@ -153,7 +185,7 @@ for x in load_jsonl("高中"):
             ex.append({"en": en, "cn": cn})
     add(w, meaning, "", "senior", "高中", x.get("us") or "", x.get("uk") or "", ex)
 
-# 7) TOEFL 词表（B2-C1）扩充 FCE，含音标与例句，按词形去重（放在最后，不覆盖 KET/PET/初高中）
+# 6) TOEFL 词表（独立分类，5072 词，含音标与例句）—— 放最后，不覆盖其他分类
 toefl = load_ketpet("toefl")
 toefl_hit = 0
 for x in toefl:
@@ -163,7 +195,7 @@ for x in toefl:
     ex = []
     if (x.get("example") or "").strip():
         ex.append({"en": x["example"].strip(), "cn": (x.get("example_zh") or "").strip()})
-    if add(w, x.get("zh") or "", "", "fce", "FCE B2", ipa_uk, ipa_uk, ex):
+    if add(w, x.get("zh") or "", "", "toefl", "TOEFL", ipa_uk, ipa_uk, ex):
         toefl_hit += 1
 
 out = {"words": words}
@@ -177,6 +209,6 @@ ph = sum(1 for w in words if w["phonetic"])
 ex = sum(1 for w in words if w["examples"])
 print("total=", len(words), "sources=", dict(c))
 print("with phonetic=", ph, "with examples=", ex)
-print("my hits=", my_hit, "/", len(my["words"]), " fce hits=", fce_hit, "/", len(fce["words"]))
-print("ket added=", ket_hit, "/", len(ket), " pet added=", pet_hit, "/", len(pet))
+print("my hits=", my_hit, "/", len(my["words"]), " fce(EVP) added=", fce_hit, "/", len(evp))
+print("ket added=", ket_hit, "/", len(ket), " pet added=", pet_hit, "/", len(pet), " toefl added=", toefl_hit, "/", len(toefl))
 print("bytes=", os.path.getsize(path))

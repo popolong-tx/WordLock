@@ -58,11 +58,11 @@
 | 费曼三步 | 主动回忆 → 对照自评 → 五维闯关；卡片、选项与答后反馈都带音标和例句 |
 | 五维闯关 | 每个词依次检验含义、拼写、发音、词组、例句；干扰项按形近（编辑距离）、音近（音素重合）、近义（释义/汉字重合）生成，不是随机乱凑。答错展示正确答案并自动换一组干扰项重练一次，仍未过关则加入本次重练队列，五维全过才延长复习间隔 |
 | 记忆曲线 | 完全对 1→2→4→7→15→30 天；基本对短间隔；答错归零重练；到期词优先 |
-| 词库 | 8806 词：手写笔记 143 + KET A2 1719 + PET B1 1469 + FCE B2 4036（Oxford 3000 + TOEFL B2-C1）+ 初中 323 + 高中 1116；音标覆盖 8590 词，例句覆盖 8553 词 |
+| 词库 | 10137 词：手写笔记 143 + KET A2 1719 + PET B1 1467 + FCE B2 2398（剑桥 EVP 标准词库）+ 初中 217 + 高中 689 + TOEFL 3504（独立分类）；音标覆盖 8646 词，例句覆盖 9991 词 |
 | 词库升级 | 内置词库带版本号，更新后自动替换本地词库并按词形迁移学习进度，密码/设置/日志/自导入词均保留 |
-| 词库筛选 | 设置页可切换「全部 / 我的笔记 / 初中 / 高中 / FCE B2 / 只看 KET A2 / 只看 PET B1」 |
+| 词库筛选 | 设置页可切换「全部 / 我的笔记 / 初中 / 高中 / FCE B2 / TOEFL / KET A2 / PET B1」 |
 | 词库导入 | 支持本程序 JSON 与 StudyOnTV 题库 JSON，自动去重，保留 `phonetic`、`examples` 字段 |
-| 学习统计 | 总词数 / 笔记 / KET / PET / 初中 / 高中 / FCE / 今日待复习；进度保存在 localStorage，跨重启不丢 |
+| 学习统计 | 总词数 / 笔记 / KET / PET / 初中 / 高中 / FCE / TOEFL / 今日待复习；进度保存在 localStorage，跨重启不丢 |
 | 密码锁 | 初始密码 `000000`，以 `*` 掩码输入；设置页须先验证旧密码才能修改，新密码为空、两次不一致或与旧密码相同均拒绝 |
 | 临时解锁 | 密码正确后通知原生守护放行，期间不拉起应用、不打断其他程序；息屏立即失效 |
 | 防切走 | 拦截 HOME、最近任务、应用管理器切走与直接启动其他应用；亮屏、开机自动回到前台并重新上锁 |
@@ -74,7 +74,7 @@
 
 ```
 wordlock/
-├── index.html                 主程序（8806 词已内嵌，单文件可运行）
+├── index.html                 主程序（10137 词已内嵌，单文件可运行）
 ├── docs/screenshots/          使用截图
 ├── data/
 │   ├── mywords.json           手写笔记词条
@@ -85,7 +85,7 @@ wordlock/
 ├── tools/
 │   ├── download_banks.py      下载开源词库
 │   ├── download_ketpet.py     下载 KET/PET 词表
-│   ├── download_toefl.py      下载 TOEFL 词表（扩充 FCE）
+│   ├── download_toefl.py      下载 TOEFL 词表（独立 TOEFL 分类）
 │   ├── check_banks.py         核查词库去重与释义覆盖
 │   ├── make_full_bank.py      合并六类词库并补音标例句
 │   ├── test_migration.js      词库版本迁移测试
@@ -140,7 +140,8 @@ cd android
 ## 词库来源
 
 - 手写笔记：用户提供的 13 张照片转写。
-- FCE：Oxford 3000 CEFR B2 级别词表 + [wutao667/english-vocab-lists](https://github.com/wutao667/english-vocab-lists) 的 TOEFL B2-C1 词表（5072 词，含音标与例句），合并去重后共 4036 词。
+- FCE B2：[剑桥 English Vocabulary Profile (EVP) B2 级](https://www.englishprofile.org/wordlists) 标准词表，经 [shelfom/cambridge-fce-flashcards](https://github.com/shelfom/cambridge-fce-flashcards) 整理为 2432 个 FCE 专属词（剔除 KET/PET 已覆盖词），全部带中文释义、英文释义、例句、主题分类，含 789 个短语动词/习语/固定搭配。合并去重后 2398 词。剑桥官方不发布 FCE 词表，EVP B2 是目前最权威的 FCE 词汇分级依据。
+- TOEFL：[wutao667/english-vocab-lists](https://github.com/wutao667/english-vocab-lists) 的 TOEFL B2-C1 词表（5072 词，含音标与例句），作为**独立词库分类**，合并去重后 3504 词。
 - KET/PET：[wutao667/english-vocab-lists](https://github.com/wutao667/english-vocab-lists) 的剑桥 A2 Key / B1 Preliminary 2025 版词表。
 - 初中/高中：[KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary) 的带例句词表。
 - StudyOnTV：仅参考「先学再解锁」模式与题库格式，未复制其源码。

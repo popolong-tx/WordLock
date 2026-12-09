@@ -105,9 +105,9 @@
   // 9. 词库/设置页
   click($('toMenuBtn'));
   log('菜单页可见', !$('menuView').classList.contains('hidden'));
-  log('概览总词数8806', $('ovTotal').textContent==='8806', $('ovTotal').textContent);
-  log('分阶段统计正确', $('ovMine').textContent==='143' && $('ovKet').textContent==='1719' && $('ovPet').textContent==='1469' && $('ovJunior').textContent==='323' && $('ovSenior').textContent==='1116' && Number($('ovFce').textContent)>=4000,
-      [$('ovMine').textContent,$('ovKet').textContent,$('ovPet').textContent,$('ovJunior').textContent,$('ovSenior').textContent,$('ovFce').textContent].join('/'));
+  log('概览总词数10137', $('ovTotal').textContent==='10137', $('ovTotal').textContent);
+  log('分阶段统计正确', $('ovMine').textContent==='143' && $('ovKet').textContent==='1719' && $('ovPet').textContent==='1467' && $('ovJunior').textContent==='217' && $('ovSenior').textContent==='689' && $('ovFce').textContent==='2398' && $('ovToefl').textContent==='3504',
+      [$('ovMine').textContent,$('ovKet').textContent,$('ovPet').textContent,$('ovJunior').textContent,$('ovSenior').textContent,$('ovFce').textContent,$('ovToefl').textContent].join('/'));
   log('预览带音标', /\//.test($('ovList').innerHTML));
 
   // 10. 分阶段范围切换
