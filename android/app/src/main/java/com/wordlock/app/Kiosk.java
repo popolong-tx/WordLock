@@ -13,8 +13,8 @@ import java.util.Calendar;
  * 通过冷却时间合并高频请求，避免反复 startActivity 造成系统 ANR。
  *
  * 合法解锁状态用"到期时间"保存，而不是布尔值：
- * - 当日任务完成 → 放行到当天 23:59:59
- * - 密码临时解锁 → 放行到下次息屏为止（12 小时兜底上限），期间守护完全不干预
+ * - 当日任务完成 → 放行到下一个早上 06:00（午夜 00:00 不立即重新激活）
+ * - 密码临时解锁 → 放行到下次息屏为止（12 小时兜底上限，且不晚于下一个 06:00），期间守护完全不干预
  * 到期/息屏后自动恢复守护，且任何 onResume 都不会把解锁状态误清掉。
  */
 public final class Kiosk {
@@ -43,27 +43,38 @@ public final class Kiosk {
         }
     }
 
-    /** 当日任务完成：放行到当天结束 */
-    public static void allowForToday(Context c) {
+    /** 下一个早上 06:00:00.000（每日重新激活的时刻） */
+    private static long next6Am() {
         Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.HOUR_OF_DAY, 23);
-        cal.set(Calendar.MINUTE, 59);
-        cal.set(Calendar.SECOND, 59);
-        cal.set(Calendar.MILLISECOND, 999);
-        prefs(c).edit()
-                .putLong(ALLOW_UNTIL, cal.getTimeInMillis())
-                .putString(ALLOW_MODE, "day")
-                .apply();
-        Log.d("WordLock", "allowForToday until=" + cal.getTimeInMillis());
+        cal.set(Calendar.HOUR_OF_DAY, 6);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        long t = cal.getTimeInMillis();
+        if (t <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1);
+        return cal.getTimeInMillis();
     }
 
-    /** 密码临时解锁：短时间放行，息屏即失效 */
-    public static void allowTemporarily(Context c) {
+    /** 当日任务完成：放行到下一个早上 06:00，午夜 00:00 不重新激活 */
+    public static void allowForToday(Context c) {
+        long until = next6Am();
         prefs(c).edit()
-                .putLong(ALLOW_UNTIL, System.currentTimeMillis() + TEMP_MS)
+                .putLong(ALLOW_UNTIL, until)
+                .putString(ALLOW_MODE, "day")
+                .apply();
+        Log.d("WordLock", "allowForToday until=" + until);
+    }
+
+    /** 密码临时解锁：短时间放行，息屏即失效；兜底不晚于下一个 06:00 */
+    public static void allowTemporarily(Context c) {
+        long until = System.currentTimeMillis() + TEMP_MS;
+        long cap = next6Am();
+        if (until > cap) until = cap;
+        prefs(c).edit()
+                .putLong(ALLOW_UNTIL, until)
                 .putString(ALLOW_MODE, MODE_TEMP)
                 .apply();
-        Log.d("WordLock", "allowTemporarily " + TEMP_MS + "ms");
+        Log.d("WordLock", "allowTemporarily until=" + until);
     }
 
     /** 息屏时只清除临时解锁；当日任务完成的放行保持 */
