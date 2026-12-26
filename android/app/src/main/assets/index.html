@@ -316,9 +316,9 @@ function load(){
   return o;
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
-function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function today(){ var d=new Date(); if(d.getHours()<6) d.setDate(d.getDate()-1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function dayDiff(a,b){ return Math.round((new Date(b)-new Date(a))/86400000); }
-/* 解锁状态：密码解锁仅本次亮屏有效；完成当天目标后当天有效 */
+/* 解锁状态：密码解锁仅本次亮屏有效；完成当天目标后放行至次日 06:00；00:00-05:59 归属前一天 */
 var tempUnlocked = false;
 function isDayDone(){ var l=S.log[today()]||{}; return (l.done||0) >= S.dailyGoal; }
 function canEnterDesktop(){ return isDayDone() || tempUnlocked; }
@@ -545,15 +545,16 @@ function semanticClose(a,b){
 }
 function scoreWord(cur,x,dim){
   var s=0, d=editDist(cur.word,x.word);
+  // 中文近义词绝不作为干扰项：题干只给英文，若选项出现"很多/许多"这类同义中文，无法判断且不检验掌握度
+  var zhClose=semanticClose(cur.meaning,x.meaning)||meaningSim(cur.meaning,x.meaning)>=0.5;
+  if(zhClose) return 0;
+  var ph=phnSim(cur.phonetic||cur.phoneticUk,x.phonetic||x.phoneticUk);
   if(dim==='meaning'){
-    // 语义簇优先：近义释义（平衡/均衡）给高分，即使不共享汉字
-    if(semanticClose(cur.meaning,x.meaning)) s+=8;
-    s+=meaningSim(cur.meaning,x.meaning)*6;
-    if(posOf(cur.meaning)&&posOf(cur.meaning)===posOf(x.meaning)) s+=1.5;
-    var la=normMeaning(cur.meaning).length, lb=normMeaning(x.meaning).length;
-    if(Math.abs(la-lb)<=2) s+=1.2;
-    // 形近兜底：同语义场概率更高，但权重低，避免 glance/palace 主导
-    if(d>0&&d<=2) s+=1.5;
+    // 混淆来自英语本身：按形近（编辑距离）/音近（音素相似）挑干扰词，中文释义因此天然分开
+    if(d>0&&d<=3) s+=(11-d*2);       // 形近：距离越小越难分辨
+    s+=ph*6;                          // 音近：读音相近再加分
+    if(s<=0) return 0;
+    if(normAscii(cur.word).charAt(0)===normAscii(x.word).charAt(0)) s+=1.5;
   }else if(dim==='spelling'){
     if(d>0&&d<=2) s+=10-d*2;
     else if(d===3) s+=2;
@@ -561,27 +562,34 @@ function scoreWord(cur,x,dim){
     if(normAscii(cur.word).charAt(0)===normAscii(x.word).charAt(0)) s+=2;
     if(Math.abs(cur.word.length-x.word.length)<=1) s+=1;
   }else if(dim==='sound'){
-    s+=phnSim(cur.phonetic||cur.phoneticUk,x.phonetic||x.phoneticUk)*10;
+    s+=ph*10;
     if(d>0&&d<=3) s+=2;
   }else if(dim==='phrase'){
-    s+=meaningSim(cur.meaning,x.meaning)*9;
-    if(d>0&&d<=3) s+=2;
+    // 补全词组的选项是英文词尾，用形近/音近词更具迷惑性
+    if(d>0&&d<=3) s+=(10-d*2);
+    s+=ph*5;
+    if(s<=0) return 0;
   }else if(dim==='example'){
-    s+=meaningSim(cur.meaning,x.meaning)*9;
-    if(d>0&&d<=4) s+=1;
+    // 例句题选项为中文翻译，但干扰句来自形近/音近词，中文自然不同、可分辨
+    if(d>0&&d<=3) s+=(9-d*2);
+    s+=ph*4;
+    if(s<=0) return 0;
   }
   return s;
 }
 function distractors(cur,dim,n,salt){
-  var curLen=normMeaning(cur.meaning).length;
   var pool=wordPool().filter(function(x){
     if(normAscii(x.word)===normAscii(cur.word) || x.meaning===cur.meaning) return false;
     if(dim==='spelling' && editDist(x.word,cur.word)>3) return false;
     if(dim==='sound' && !(x.phonetic||x.phoneticUk)) return false;
     if(dim==='example' && !(x.examples||[]).some(function(e){return e.cn;})) return false;
     if(dim==='phrase' && !(x.examples||[]).length) return false;
-    // 含义题：过滤掉长度悬殊的释义（"平衡" 配 30 字长句一眼可排除）
-    if((dim==='meaning') && Math.abs(normMeaning(x.meaning).length-curLen)>6) return false;
+    // 形近/音近题：干扰词须与目标词形近或音近，避免语义场相近的中文近义混入
+    if((dim==='meaning'||dim==='phrase'||dim==='example')){
+      var dd=editDist(x.word,cur.word);
+      var pp=phnSim(cur.phonetic||cur.phoneticUk,x.phonetic||x.phoneticUk);
+      if(!(dd>0&&dd<=3) && !(pp>=0.45)) return false;
+    }
     return true;
   });
   var scored=[];
@@ -612,6 +620,8 @@ function distractors(cur,dim,n,salt){
     var fallback=pool.slice().sort(function(a,b){ return scoreWord(cur,a,dim)-scoreWord(cur,b,dim); }).reverse();
     for(var j=0;j<fallback.length&&out.length<n;j++){
       var x=fallback[j], v2=val(x);
+      // 兜底也绝不放入中文近义词
+      if(semanticClose(cur.meaning,x.meaning)||meaningSim(cur.meaning,x.meaning)>=0.5) continue;
       if(v2&&!seen[v2]){ seen[v2]=1; out.push(x); }
     }
   }
