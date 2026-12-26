@@ -158,13 +158,29 @@ ok(semanticClose('美丽','漂亮'), '语义簇识别近义（美丽/漂亮）')
 ok(!semanticClose('平衡','香蕉'), '语义簇区分无关词');
 ok(posOf('名. 公牛')==='n' && posOf('n. 产品')==='n', '中英文词性标注归一化（名./n. 同为名词）');
 ok(posOf('动. 表演')==='v' && posOf('adj. 高效的')==='adj', '动词/形容词标注归一化');
-// 含义：干扰项释义长度与答案接近（不会一眼排除）
-let lenOk=0,lenN=0;
-for (const cur of S.words.filter(x=>normMeaning(x.meaning||'').length<=6).slice(0,200)) {
-  let ds=distractors(cur,'meaning',3,0);
-  ds.forEach(x=>{ lenN++; if(Math.abs(normMeaning(x.meaning).length-normMeaning(cur.meaning).length)<=6) lenOk++; });
+// 含义/词组/例句干扰项：按英文形近(editDist<=3)或音近(phnSim>=0.45)挑选，且中文释义不与答案近义
+function engNear(cur,x){
+  let d=editDist(x.word,cur.word);
+  let p=phnSim(cur.phonetic||cur.phoneticUk,x.phonetic||x.phoneticUk);
+  return (d>0&&d<=3)||p>=0.45;
 }
-ok(lenOk/lenN>=0.95, '含义干扰项释义长度与答案接近', (lenOk/lenN).toFixed(2));
+function zhNotClose(cur,x){
+  return !semanticClose(cur.meaning,x.meaning)&&meaningSim(cur.meaning,x.meaning)<0.5;
+}
+for (const dim of ['meaning','phrase','example']) {
+  let engOk=0,zhOk=0,n=0;
+  const src=S.words.filter(x=>dim==='meaning'?x.meaning:(dim==='phrase'?x.examples&&x.examples.length:(x.examples||[]).some(e=>e.cn)));
+  for (const cur of src.slice(0,160)) {
+    distractors(cur,dim,3,0).forEach(x=>{
+      n++; if(engNear(cur,x)) engOk++; if(zhNotClose(cur,x)) zhOk++;
+    });
+  }
+  ok(engOk/n>=0.95, dim+' 干扰项为英文形近/音近词', (engOk/n).toFixed(2)+' ('+engOk+'/'+n+')');
+  ok(zhOk/n>=0.99, dim+' 干扰项中文释义不与答案近义（不会"很多/许多"同屏）', (zhOk/n).toFixed(2)+' ('+zhOk+'/'+n+')');
+}
+// 回归：平衡/均衡这类中文近义词不再被当作干扰项
+let balDs=distractors(S.words.find(x=>x.word==='balance'),'meaning',3,0);
+ok(balDs.every(x=>x.meaning!=='均衡'&&x.meaning!=='平稳'), 'balance 不再用中文近义词(均衡/平稳)作干扰', balDs.map(x=>x.word+':'+x.meaning).join(','));
 // 发音：音素切分应识别双元音
 ok(phnTokens('haɪ').indexOf('aɪ')>=0, 'IPA 双元音正确切分', phnTokens('haɪ').join('/'));
 
